@@ -273,7 +273,7 @@ kbd { font-family: var(--display); background: rgba(255,255,255,.14); border: 2p
     </div>
   </main>
   <footer class="menu-foot">
-    <span><kbd>WASD</kbd> Move</span><span><kbd>Mouse</kbd> Aim</span><span><kbd>Click</kbd>/<kbd>Space</kbd> Attack</span><span><kbd>Right-click</kbd>/<kbd>E</kbd> Super</span><span><kbd>Esc</kbd> Leave</span>
+    <span><kbd>WASD</kbd> Move</span><span><kbd>Mouse</kbd> Aim</span><span><kbd>Click</kbd> Attack</span><span><kbd>Space</kbd> Jump</span><span><kbd>Right-click</kbd>/<kbd>E</kbd> Super</span><span><kbd>Esc</kbd> Leave</span>
   </footer>
 </section>
 
@@ -322,6 +322,7 @@ kbd { font-family: var(--display); background: rgba(255,255,255,.14); border: 2p
       <div class="lb-actions">
         <button class="btn purple" id="lb-brawler"><canvas id="lb-mini" width="44" height="44"></canvas><span>CHANGE BRAWLER</span></button>
         <button class="btn dark" id="lb-team">⇄ SWITCH TEAM</button>
+        <button class="btn dark" id="lb-diff">BOTS: NORMAL</button>
         <button class="btn huge yellow" id="lb-start">START!</button>
         <div class="waiting" id="lb-wait">Waiting for host to start…</div>
       </div>
@@ -4635,7 +4636,15 @@ const GLB_DATA = {"blaze":"Z2xURgIAAAC85AMA7O0AAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvc
 <script>
 "use strict";
 // ===================== CORE CONSTANTS =====================
-const TILE = 60, MW = 21, MH = 33, WW = MW * TILE, WH = MH * TILE, PR = 22;
+const TILE = 60, MW = 31, MH = 49, WW = MW * TILE, WH = MH * TILE, PR = 22;
+// ---- terrain / movement / pacing ----
+const LV_H = [0, 40, 80], STEP_H = 22, GRAV = 1500, JUMP_V = 470, PAD_V = 820, JUMP_CD = 0.5, HIGH_GROUND = 1.15;
+const SPEED_MUL = 0.8, BULLET_MUL = 0.82, RELOAD_MUL = 1.25, SUPER_MUL = 1.25;
+const BOT_DIFF = {
+  easy: { skill: [0.3, 0.5], react: 1.1, jit: 0.34, fire: [1.3, 2.3], dmg: 0.7, spd: 0.84, rng: 0.7, name: 'Easy' },
+  normal: { skill: [0.45, 0.65], react: 0.75, jit: 0.25, fire: [0.9, 1.7], dmg: 0.85, spd: 0.9, rng: 0.8, name: 'Normal' },
+  hard: { skill: [0.65, 0.85], react: 0.5, jit: 0.18, fire: [0.65, 1.2], dmg: 1, spd: 1, rng: 0.9, name: 'Hard' },
+};
 const TEAM_COLORS = ['#3aa0ff', '#ff4a5a'];
 const FFA_COLORS = ['#3aa0ff', '#ff4a5a', '#ffcc33', '#3ddc84', '#c86bff', '#ff8a3d'];
 const RARITY = {
@@ -4776,119 +4785,34 @@ const MAPS = [
   { id: 'candy', name: 'Candy Canyon', desc: 'Sweet lanes, sour fights.',
     theme: { floorA: '#f6c6da', floorB: '#efb5cc', line: 'rgba(255,255,255,.25)', wallTop: '#ff86bb', wallSide: '#c74f86', wallEdge: '#ffd0e6',
       crateTop: '#ffd36e', crateSide: '#c4922a', bush: '#b98cf0', bushDark: '#8a5cc8', water: '#7fd6ff', waterDark: '#4fb0e6', bg: '#3a1636', border: '#7a2d64' },
-    rows: [
-      '.....BBB.....BBB.....',
-      '.....BBB.....BBB.....',
-      '...##...........##...',
-      '...#.............#...',
-      '.........CCC.........',
-      'BB.................BB',
-      'BB...###.....###...BB',
-      'BB.................BB',
-      '........BBBBB........',
-      '..WW....BBBBB....WW..',
-      '..WW.............WW..',
-      '.......#.....#.......',
-      'BBB....#.....#....BBB',
-      'BBB...............BBB',
-      '....CC.........CC....',
-      '....C...........C....',
-      'BB.......#.#.......BB' ] },
+    gen: { seed: 1101, walls: { n: 9, shapes: ['dot', 'blk2', 'bar'] }, crates: { n: 9, shapes: ['pair', 'blk2', 'line3'] }, bush: { n: 8, size: [7, 14] }, water: { n: 3, size: [6, 12] }, plat: { n: 1, w: [6, 8], h: [5, 7], l2: 0.6 }, pads: 1 } },
   { id: 'neon', name: 'Neon Rooftops', desc: 'City lights, long sightlines.',
     theme: { floorA: '#232a4d', floorB: '#283058', line: 'rgba(90,220,255,.12)', wallTop: '#3ae6ff', wallSide: '#1a6f96', wallEdge: '#b8f8ff',
       crateTop: '#ff4fd8', crateSide: '#97237f', bush: '#2fd69a', bushDark: '#16956a', water: '#3a5bff', waterDark: '#2238b8', bg: '#0b0e22', border: '#3a2f7a' },
-    rows: [
-      '.....................',
-      '...CC...........CC...',
-      '...C.....BBB.....C...',
-      '.........BBB.........',
-      '#####...........#####',
-      '.....................',
-      '..BB....#####....BB..',
-      '..BB.............BB..',
-      '..BB....W...W....BB..',
-      '........W...W........',
-      '###.....W...W.....###',
-      '.....................',
-      '....BBB.......BBB....',
-      '....BBB...#...BBB....',
-      '..........#..........',
-      '...CC...........CC...',
-      '...C.....BBB.....C...' ] },
+    gen: { seed: 2202, walls: { n: 12, shapes: ['bar', 'bar', 'L', 'dot'] }, crates: { n: 7, shapes: ['pair', 'line3'] }, bush: { n: 3, size: [5, 9] }, water: { n: 0, size: [6, 10] }, plat: { n: 2, w: [5, 7], h: [4, 6], l2: 0.7 }, pads: 2 } },
   { id: 'frost', name: 'Frostbite Falls', desc: 'Slippery chokepoints over icy pools.',
     theme: { floorA: '#e3f4ff', floorB: '#d3ecfb', line: 'rgba(120,180,220,.2)', wallTop: '#a7d8f5', wallSide: '#5a92c0', wallEdge: '#ffffff',
       crateTop: '#ffffff', crateSide: '#9fbfd6', bush: '#3fae8a', bushDark: '#257a5f', water: '#4aa8e8', waterDark: '#2d7fc0', bg: '#16304a', border: '#2e5a82' },
-    rows: [
-      'BBBB.............BBBB',
-      'BB.................BB',
-      '......##.....##......',
-      '......#.......#......',
-      'WWW...............WWW',
-      'WWW.....BBBBB.....WWW',
-      '........BBBBB........',
-      '...CCC.........CCC...',
-      '.....................',
-      'BB.......WWW.......BB',
-      'BB.......WWW.......BB',
-      'BB..#...........#..BB',
-      '....#...........#....',
-      '.....................',
-      '.......CC...CC.......',
-      '...BB...........BB...',
-      '...BB....#.#....BB...' ] },
+    gen: { seed: 3303, walls: { n: 8, shapes: ['blob', 'blk2', 'dot'] }, crates: { n: 4, shapes: ['pair', 'blk2'] }, bush: { n: 6, size: [6, 12] }, water: { n: 6, size: [10, 20] }, plat: { n: 1, w: [6, 8], h: [5, 7], l2: 0.5 }, pads: 1 } },
   { id: 'jungle', name: 'Jungle Ruins', desc: 'Ancient stones and deep cover.',
     theme: { floorA: '#a3d46f', floorB: '#97c963', line: 'rgba(255,255,255,.12)', wallTop: '#a89d88', wallSide: '#6b6252', wallEdge: '#d8cfbb',
       crateTop: '#d0914c', crateSide: '#8a5a2b', bush: '#2f9a3e', bushDark: '#1d6b29', water: '#3fa3c4', waterDark: '#2a7f9e', bg: '#173018', border: '#2f5a2a' },
-    rows: [
-      'BBB...............BBB',
-      'BBB.....CCCCC.....BBB',
-      '........C...C........',
-      '.....................',
-      '..##.....BBB.....##..',
-      '..#......BBB......#..',
-      'BBB...............BBB',
-      'BBB...##.....##...BBB',
-      'BBB...#.......#...BBB',
-      '.....................',
-      '.....BB.......BB.....',
-      '.....BB...C...BB.....',
-      '#.........C.........#',
-      '##.................##',
-      '....BBB.......BBB....',
-      '....BBB.......BBB....',
-      '........#...#........' ] },
+    gen: { seed: 4404, walls: { n: 10, shapes: ['L', 'bar', 'dot', 'plus'] }, crates: { n: 4, shapes: ['pair', 'dot'] }, bush: { n: 13, size: [8, 16] }, water: { n: 3, size: [8, 16] }, plat: { n: 1, w: [6, 8], h: [5, 7], l2: 0.6 }, pads: 2 } },
   { id: 'lava', name: 'Lava Lagoon', desc: "Don't touch the floor that's on fire.",
     theme: { floorA: '#4d3636', floorB: '#563d3c', line: 'rgba(255,140,60,.10)', wallTop: '#86655a', wallSide: '#4a332c', wallEdge: '#b48d7e',
       crateTop: '#b0602f', crateSide: '#6b3519', bush: '#d9772b', bushDark: '#9c4a14', water: '#ff6a1a', waterDark: '#c43a00', bg: '#1c0b08', border: '#5a1c0c' },
-    rows: [
-      '.....................',
-      '..CC.............CC..',
-      '..C...BBBBBBBBB...C..',
-      '......BBBBBBBBB......',
-      '.....................',
-      'WW.......###.......WW',
-      'WWW...............WWW',
-      'WWW...BB.....BB...WWW',
-      '......BB.....BB......',
-      '..#...............#..',
-      '..#.......W.......#..',
-      '..##.....WWW.....##..',
-      '.....................',
-      'BBB....C.....C....BBB',
-      'BBB....C.....C....BBB',
-      '.....................',
-      'WW...BB.......BB...WW' ] },
+    gen: { seed: 5505, walls: { n: 9, shapes: ['blob', 'blob', 'dot'] }, crates: { n: 5, shapes: ['pair', 'blk2'] }, bush: { n: 4, size: [5, 9] }, water: { n: 6, size: [10, 20] }, plat: { n: 2, w: [5, 7], h: [4, 6], l2: 0.5 }, pads: 2 } },
 ];
 
 // ===================== MODES =====================
 const MODES = [
-  { id: 'gem', name: 'Crystal Rush', icon: '💎', color: '#c86bff', team: true, respawn: true, time: 150,
+  { id: 'gem', name: 'Crystal Rush', icon: '💎', color: '#c86bff', team: true, respawn: true, time: 190,
     desc: 'Collect crystals from the center mine. Hold 10 for 15 seconds to win!' },
-  { id: 'ball', name: 'Blitz Ball', icon: '⚽', color: '#3aa0ff', team: true, respawn: true, time: 150,
+  { id: 'ball', name: 'Blitz Ball', icon: '⚽', color: '#3aa0ff', team: true, respawn: true, time: 190,
     desc: 'Grab the ball and blast it into the enemy goal. First to 2 goals wins!' },
-  { id: 'bounty', name: 'Star Hunt', icon: '⭐', color: '#ffd23f', team: true, respawn: true, time: 120,
+  { id: 'bounty', name: 'Star Hunt', icon: '⭐', color: '#ffd23f', team: true, respawn: true, time: 150,
     desc: 'Every takedown earns your team a star. Most stars when time runs out wins!' },
-  { id: 'knockout', name: 'Knockout', icon: '🥊', color: '#ff8a3d', team: true, respawn: false, time: 80,
+  { id: 'knockout', name: 'Knockout', icon: '🥊', color: '#ff8a3d', team: true, respawn: false, time: 110,
     desc: 'No respawns! Wipe out the enemy team. Best of 3 rounds.' },
   { id: 'showdown', name: 'Last Stand', icon: '☠️', color: '#3ddc84', team: false, respawn: false, time: 0,
     desc: 'Free-for-all! Grab power cubes, dodge the closing storm, be the last one standing.' },
@@ -4899,23 +4823,153 @@ const BOT_NAMES = ['Sprocket', 'Noodle', 'Mochi', 'Pixel', 'Tofu', 'Gizmo', 'Bis
 
 // spawn tiles
 const TEAM_SPAWNS = [
-  [[7, 30], [10, 31], [13, 30]],
-  [[13, 2], [10, 1], [7, 2]],
+  [[12, 46], [15, 47], [18, 46]],
+  [[18, 2], [15, 1], [12, 2]],
 ];
-const FFA_SPAWNS = [[2, 2], [18, 2], [2, 16], [18, 16], [2, 30], [18, 30]];
+const FFA_SPAWNS = [[3, 3], [27, 3], [3, 24], [27, 24], [3, 45], [27, 45]];
 
 // goals: blue (team 0) attacks the TOP goal
-const GOAL_X0 = 8 * TILE, GOAL_X1 = 13 * TILE, GOAL_DEPTH = 0.75 * TILE;
+const GOAL_X0 = 13 * TILE, GOAL_X1 = 18 * TILE, GOAL_DEPTH = 0.75 * TILE;
 
-function buildTiles(mapId, mode) {
-  const m = MAPS[mapId];
-  const top = m.rows.map(r => (r + '.....................').slice(0, MW));
-  const rows = [];
-  for (let r = 0; r < MH; r++) {
-    if (r <= 16) rows.push(top[r]);
-    else rows.push(top[32 - r].split('').reverse().join(''));
+
+// ===================== MAP GENERATOR (symmetric, with plateaus / ramps / jump pads) =====================
+const CX = (MW - 1) >> 1, CY = (MH - 1) >> 1;
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const RP_FLIPX = { 0: 0, 1: 2, 2: 1, 3: 3, 4: 4 }, RP_FLIPY = { 0: 0, 1: 1, 2: 2, 3: 4, 4: 3 };
+
+// ----- terrain queries (used by sim + renderer) -----
+// ramp codes: 1 = climbs toward +x, 2 = toward -x, 3 = toward +y, 4 = toward -y (heights 0 -> LV_H[1])
+function heightAt(T, x, y) {
+  const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE); if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) return 0;
+  const i = ty * MW + tx, r = T.rp[i]; if (!r) return LV_H[T.lv[i]];
+  const fx = Math.min(1, Math.max(0, (x - tx * TILE) / TILE)), fy = Math.min(1, Math.max(0, (y - ty * TILE) / TILE));
+  return LV_H[1] * (r === 1 ? fx : r === 2 ? 1 - fx : r === 3 ? fy : 1 - fy);
+}
+function tileCenterH(T, i) { return T.rp[i] ? LV_H[1] / 2 : LV_H[T.lv[i]]; }
+
+function tryGen(G, rnd, mapId) {
+  const N = MW * MH, ch = new Array(N).fill('.'), lv = new Uint8Array(N), rp = new Uint8Array(N), occ = new Uint8Array(N), mar = new Uint8Array(N), rv = new Uint8Array(N);
+  const I = (x, y) => y * MW + x, inb = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH;
+  // reserved zones
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    if (x === 0 || y === 0 || x === MW - 1 || y === MH - 1) rv[I(x, y)] = 1;
+    if (Math.abs(x - CX) <= 5 && (y <= 5 || y >= MH - 6)) rv[I(x, y)] = 1;
+    if (Math.abs(x - CX) <= 3 && Math.abs(y - CY) <= 3) rv[I(x, y)] = 1;
   }
-  const t = rows.join('').split('');
+  for (const [sx, sy] of FFA_SPAWNS) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (inb(sx + dx, sy + dy)) rv[I(sx + dx, sy + dy)] = 1;
+  const mirror = (x, y) => { const a = [[x, y, 0, 0]]; if (MW - 1 - x !== x) a.push([MW - 1 - x, y, 1, 0]); if (MH - 1 - y !== y) { a.push([x, MH - 1 - y, 0, 1]); if (MW - 1 - x !== x) a.push([MW - 1 - x, MH - 1 - y, 1, 1]); } return a; };
+  const okSolid = (cells) => cells.every(([x, y]) => x >= 1 && y >= 1 && x <= CX && y <= CY && mirror(x, y).every(([mx, my]) => !occ[I(mx, my)] && !mar[I(mx, my)] && !rv[I(mx, my)]));
+  const okBush = (cells) => cells.every(([x, y]) => x >= 1 && y >= 1 && x <= CX && y <= CY && mirror(x, y).every(([mx, my]) => !occ[I(mx, my)] && !rv[I(mx, my)]));
+  const place = (cells, c, solid, extra) => {
+    for (const [x, y] of cells) for (const [mx, my, fx, fy] of mirror(x, y)) {
+      const i = I(mx, my); ch[i] = c; occ[i] = 1; if (extra) extra(i, fx, fy, x, y);
+      if (solid) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inb(mx + dx, my + dy)) mar[I(mx + dx, my + dy)] = 1;
+    }
+  };
+  const R = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+  const shape = (name, ox, oy) => {
+    switch (name) {
+      case 'dot': return [[ox, oy]];
+      case 'pair': return rnd() < 0.5 ? [[ox, oy], [ox + 1, oy]] : [[ox, oy], [ox, oy + 1]];
+      case 'blk2': return [[ox, oy], [ox + 1, oy], [ox, oy + 1], [ox + 1, oy + 1]];
+      case 'line3': return rnd() < 0.5 ? [[ox, oy], [ox + 1, oy], [ox + 2, oy]] : [[ox, oy], [ox, oy + 1], [ox, oy + 2]];
+      case 'bar': { const n = R(3, 5), h = rnd() < 0.5; return Array.from({ length: n }, (_, k) => h ? [ox + k, oy] : [ox, oy + k]); }
+      case 'L': { const a = R(3, 4), b = R(2, 3), fx = rnd() < 0.5 ? 1 : -1, fy = rnd() < 0.5 ? 1 : -1, c = []; for (let k = 0; k < a; k++) c.push([ox + k * fx, oy]); for (let k = 1; k < b; k++) c.push([ox, oy + k * fy]); return c; }
+      case 'plus': return [[ox, oy], [ox + 1, oy], [ox - 1, oy], [ox, oy + 1], [ox, oy - 1]];
+      case 'blob': { const n = R(3, 6), c = [[ox, oy]], set = new Set([ox + ',' + oy]); while (c.length < n) { const [bx, by] = c[R(0, c.length - 1)], d = [[1, 0], [-1, 0], [0, 1], [0, -1]][R(0, 3)], nx = bx + d[0], ny = by + d[1]; if (!set.has(nx + ',' + ny)) { set.add(nx + ',' + ny); c.push([nx, ny]); } } return c; }
+    }
+    return [[ox, oy]];
+  };
+  const blobN = (n, ox, oy) => { const c = [[ox, oy]], set = new Set([ox + ',' + oy]); let guard = 0; while (c.length < n && guard++ < 80) { const [bx, by] = c[R(0, c.length - 1)], d = [[1, 0], [-1, 0], [0, 1], [0, -1]][R(0, 3)], nx = bx + d[0], ny = by + d[1]; if (!set.has(nx + ',' + ny)) { set.add(nx + ',' + ny); c.push([nx, ny]); } } return c; };
+
+  // ---- plateaus first (they need space) ----
+  const plats = [];
+  for (let k = 0, tries = 0; k < G.plat.n && tries < 120; tries++) {
+    const w = R(G.plat.w[0], G.plat.w[1]), h = R(G.plat.h[0], G.plat.h[1]), x0 = R(3, CX - w - 2), y0 = R(3, CY - h - 2);
+    if (x0 < 3 || y0 < 3) continue;
+    const x1 = x0 + w - 1, y1 = y0 + h - 1;
+    // footprint incl. ramps (east + south sides) and ring
+    const foot = []; for (let y = y0 - 1; y <= y1 + 2; y++) for (let x = x0 - 1; x <= x1 + 2; x++) foot.push([x, y]);
+    if (!foot.every(([x, y]) => x >= 2 && y >= 2 && x <= CX - 2 && y <= CY - 2 && mirror(x, y).every(([mx, my]) => !occ[I(mx, my)] && !mar[I(mx, my)] && !rv[I(mx, my)]))) continue;
+    const cells = []; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) cells.push([x, y]);
+    place(cells, '.', true, (i) => { lv[i] = 1; });
+    // ramps: east side (climb toward -x), south side (climb toward -y), 2 tiles wide
+    const ym = y0 + ((h - 2) >> 1), xm = x0 + ((w - 2) >> 1);
+    const rampCells = [[x1 + 1, ym, 2], [x1 + 1, ym + 1, 2], [xm, y1 + 1, 4], [xm + 1, y1 + 1, 4]];
+    for (const [x, y, d] of rampCells) for (const [mx, my, fx, fy] of mirror(x, y)) { const i = I(mx, my); rp[i] = fy ? RP_FLIPY[fx ? RP_FLIPX[d] : d] : (fx ? RP_FLIPX[d] : d); occ[i] = 1; ch[i] = '.'; }
+    // outer ring blocks other solids
+    for (const [x, y] of foot) for (const [mx, my] of mirror(x, y)) mar[I(mx, my)] = 1;
+    // level 2 block + cover on top
+    const top = [];
+    if (rnd() < G.plat.l2 && w >= 5 && h >= 4) {
+      const iw = 2, ih = 2, ix = R(x0 + 1, x1 - iw), iy = R(y0 + 1, y1 - ih + 1 - 0);
+      const inner = []; for (let y = iy; y < iy + ih; y++) for (let x = ix; x < ix + iw; x++) inner.push([x, y]);
+      for (const [x, y] of inner) for (const [mx, my] of mirror(x, y)) lv[I(mx, my)] = 2;
+      inner.forEach(c => top.push(c.join()));
+    }
+    // cover on the plateau top (not on level 2, not on the edge ring)
+    const cov = [], used = new Set(top);
+    for (let t = 0; t < 14 && cov.length < 3; t++) {
+      const x = R(x0 + 1, x1 - 1), y = R(y0 + 1, y1 - 1), key = x + ',' + y; if (used.has(key)) continue;
+      let near = false; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (used.has((x + dx) + ',' + (y + dy))) near = true; if (near) continue;
+      used.add(key); cov.push([x, y]);
+    }
+    const kinds = ['C', '#', 'B'];
+    cov.forEach(([x, y], n) => { const c = kinds[(n + R(0, 2)) % 3]; for (const [mx, my] of mirror(x, y)) { ch[I(mx, my)] = c; } });
+    plats.push({ x0, y0, x1, y1, ym, xm, w, h }); k++;
+  }
+  // ---- jump pads beside the cliffs (west + north faces) ----
+  const pads = [];
+  for (const p of plats) {
+    const cand = [[p.x0 - 1, p.y0 + ((p.h) >> 1)]];
+    cand.forEach(([x, y], n) => { if (inb(x, y) && x >= 1 && y >= 1 && mirror(x, y).every(([mx, my]) => !rp[I(mx, my)] && ch[I(mx, my)] === '.' && !lv[I(mx, my)])) { for (const [mx, my] of mirror(x, y)) { ch[I(mx, my)] = 'J'; occ[I(mx, my)] = 1; } pads.push([x, y]); } });
+  }
+  // ---- walls / crates / water / bushes ----
+  const feat = (cfg, c, solid, mk) => {
+    for (let k = 0, tries = 0; k < cfg.n && tries < 900; tries++) {
+      const ox = R(2, CX), oy = R(2, CY), cells = mk(ox, oy);
+      if (!(solid ? okSolid(cells) : okBush(cells))) continue;
+      place(cells, c, solid); k++;
+    }
+  };
+  if (G.water.n) feat(G.water, 'W', true, (x, y) => blobN(R(G.water.size[0], G.water.size[1]), x, y));
+  feat(G.walls, '#', true, (x, y) => shape(G.walls.shapes[R(0, G.walls.shapes.length - 1)], x, y));
+  feat(G.crates, 'C', true, (x, y) => shape(G.crates.shapes[R(0, G.crates.shapes.length - 1)], x, y));
+  feat(G.bush, 'B', false, (x, y) => blobN(R(G.bush.size[0], G.bush.size[1]), x, y));
+  // extra random pads on open ground
+  for (let k = 0, tries = 0; k < (G.pads >> 1) + (plats.length ? 0 : 1) && tries < 200; tries++) {
+    const x = R(3, CX - 1), y = R(6, CY - 2);
+    if (mirror(x, y).every(([mx, my]) => !occ[I(mx, my)] && !mar[I(mx, my)] && !rv[I(mx, my)] && ch[I(mx, my)] === '.')) { for (const [mx, my] of mirror(x, y)) { ch[I(mx, my)] = 'J'; occ[I(mx, my)] = 1; } k++; }
+  }
+  // ---- connectivity ----
+  const T = ch; T.lv = lv; T.rp = rp;
+  const blocked = c => c === '#' || c === 'C' || c === 'W';
+  const seen = new Uint8Array(N), q = [I(CX, CY)]; seen[q[0]] = 1;
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h], x = i % MW, y = (i / MW) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy; if (!inb(nx, ny)) continue; const j = I(nx, ny);
+      if (seen[j] || blocked(ch[j]) || Math.abs(tileCenterH(T, j) - tileCenterH(T, i)) > 24) continue; seen[j] = 1; q.push(j);
+    }
+  }
+  const spawns = TEAM_SPAWNS.flat().concat(FFA_SPAWNS);
+  if (!spawns.every(([x, y]) => seen[I(x, y)])) return null;
+  let free = 0, reach = 0;
+  for (let i = 0; i < N; i++) if (!blocked(ch[i]) && lv[i] < 2) { free++; if (seen[i]) reach++; }
+  if (reach / free < 0.9) return null;
+  for (let i = 0; i < N; i++) if (!blocked(ch[i]) && lv[i] < 2 && !rp[i] && !seen[i]) { ch[i] = '#'; lv[i] = 0; }
+  return T;
+}
+const MAPCACHE = {};
+function baseMap(mapId) {
+  if (MAPCACHE[mapId]) return MAPCACHE[mapId];
+  const G = MAPS[mapId].gen; let T = null;
+  for (let a = 0; a < 80 && !T; a++) T = tryGen(G, mulberry32(G.seed + a * 7919), mapId);
+  if (!T) { T = new Array(MW * MH).fill('.'); T.lv = new Uint8Array(MW * MH); T.rp = new Uint8Array(MW * MH); console.warn('map gen failed', mapId); }
+  return MAPCACHE[mapId] = T;
+}
+function buildTiles(mapId, mode) {
+  const B = baseMap(mapId), t = B.slice(); t.lv = B.lv; t.rp = B.rp;
   const clear = (tx, ty, bushToo) => {
     if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) return;
     const i = ty * MW + tx;
@@ -4923,10 +4977,8 @@ function buildTiles(mapId, mode) {
   };
   const spawns = MODE[mode].team ? TEAM_SPAWNS.flat() : FFA_SPAWNS;
   spawns.forEach(([x, y]) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) clear(x + dx, y + dy, false); clear(x, y, true); });
-  if (mode === 'gem' || mode === 'ball') for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) clear(10 + dx, 16 + dy, true);
-  if (mode === 'ball') {
-    for (let y = 0; y <= 2; y++) for (let x = 7; x <= 13; x++) { clear(x, y, true); clear(x, MH - 1 - y, true); }
-  }
+  if (mode === 'gem' || mode === 'ball') for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) clear(CX + dx, CY + dy, true);
+  if (mode === 'ball') for (let y = 0; y <= 3; y++) for (let x = 12; x <= 18; x++) { clear(x, y, true); clear(x, MH - 1 - y, true); }
   return t;
 }
 
@@ -5475,16 +5527,21 @@ function circleHits(tiles, x, y, r, pred) {
   }
   return false;
 }
+function cliffHit(tiles, o, x, y, r) {
+  if (o.z === undefined || !tiles.lv) return false;
+  const lim = o.z + STEP_H, rr = r * 0.8;
+  return heightAt(tiles, x, y) > lim || heightAt(tiles, x + rr, y) > lim || heightAt(tiles, x - rr, y) > lim || heightAt(tiles, x, y + rr) > lim || heightAt(tiles, x, y - rr) > lim;
+}
 function moveCircle(tiles, o, dx, dy, r) {
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / (r * 0.45)));
   for (let i = 0; i < steps; i++) {
     const nx = clamp(o.x + dx / steps, r, WW - r);
-    if (!circleHits(tiles, nx, o.y, r, blockC)) o.x = nx;
+    if (!circleHits(tiles, nx, o.y, r, blockC) && !cliffHit(tiles, o, nx, o.y, r)) o.x = nx;
     else { // corner nudge
       for (const n of [6, -6]) if (!circleHits(tiles, nx, o.y + n, r, blockC) && !circleHits(tiles, o.x, o.y + n, r, blockC) && Math.abs(dy) < 1) { o.y += n * 0.4; break; }
     }
     const ny = clamp(o.y + dy / steps, r, WH - r);
-    if (!circleHits(tiles, o.x, ny, r, blockC)) o.y = ny;
+    if (!circleHits(tiles, o.x, ny, r, blockC) && !cliffHit(tiles, o, o.x, ny, r)) o.y = ny;
     else {
       for (const n of [6, -6]) if (!circleHits(tiles, o.x + n, ny, r, blockC) && !circleHits(tiles, o.x + n, o.y, r, blockC) && Math.abs(dx) < 1) { o.x += n * 0.4; break; }
     }
@@ -5520,7 +5577,7 @@ function createGame(cfg) {
   const g = {
     cfg, mode: cfg.mode, mapId: cfg.map, tiles: buildTiles(cfg.map, cfg.mode), time: 0, timer: M.time, players: [], bullets: [], gems: [], cubes: [],
     turrets: [], zones: [], events: [], nid: 1, score: [0, 0], over: null, round: 1, roundWins: [0, 0], roundT: 0, cd: null, gas: null, ball: null,
-    gemT: 4, cubeT: 3, freezeT: 0, pending: null,
+    gemT: 4, cubeT: 3, freezeT: 0, pending: null, diff: BOT_DIFF[cfg.diff] || BOT_DIFF.normal,
   };
   const teamCount = [0, 0];
   cfg.players.forEach((s, i) => {
@@ -5531,12 +5588,12 @@ function createGame(cfg) {
       x: 0, y: 0, z: 0, vx: 0, vy: 0, kbx: 0, kby: 0, hp: b.hp, maxHp: b.hp, ammo: 3, sc: 0, aim: team === 1 ? Math.PI / 2 : -Math.PI / 2,
       alive: true, respawnT: 0, lastHurt: -9, lastAtk: -9, cd: 0, fpend: 0, slowT: 0, stunT: 0, invisT: 0, shieldT: 0, speedT: 0, protT: 0,
       gems: 0, kills: 0, deaths: 0, dmgDealt: 0, power: 0, dmgMul: 1, place: 0, gasAcc: 0, moving: false,
-      in: { mx: 0, my: 0, aim: 0, aimD: 200, hold: false, fseq: 0, sseq: 0, x: 0, y: 0, tp: 0, mv: false }, fseen: 0, sseen: 0,
+      in: { mx: 0, my: 0, aim: 0, aimD: 200, hold: false, fseq: 0, sseq: 0, jseq: 0, z: 0, vz: 0, x: 0, y: 0, tp: 0, mv: false }, fseen: 0, sseen: 0, jseen: 0, vz: 0, jcd: 0, air: false,
       burstQ: [], dash: null, tp: 0, ai: null,
     });
   });
   if (cfg.mode === 'ball') g.ball = { x: WW / 2, y: WH / 2, vx: 0, vy: 0, holder: null, cool: {}, spin: 0 };
-  if (cfg.mode === 'showdown') g.gas = { cx: WW / 2, cy: WH / 2, r: 1300 };
+  if (cfg.mode === 'showdown') g.gas = { cx: WW / 2, cy: WH / 2, r: 1900 };
   g.players.forEach(p => placeAtSpawn(g, p));
   return g;
 }
@@ -5545,7 +5602,7 @@ function spawnPos(g, p) {
   return { x: s[0] * TILE + TILE / 2, y: s[1] * TILE + TILE / 2 };
 }
 function placeAtSpawn(g, p) {
-  const s = spawnPos(g, p); p.x = s.x; p.y = s.y; p.z = 0; p.dash = null; p.kbx = p.kby = 0;
+  const s = spawnPos(g, p); p.x = s.x; p.y = s.y; p.z = 0; p.dash = null; p.kbx = p.kby = 0; p.vz = 0; p.air = false;
   p.in.x = p.x; p.in.y = p.y; p.tp++; p.aim = p.team === 1 && MODE[g.mode].team ? Math.PI / 2 : -Math.PI / 2;
 }
 function respawn(g, p) {
@@ -5563,7 +5620,7 @@ function damage(g, q, amt, src, opt = {}) {
   ev(g, { t: 'hit', pid: q.id, x: q.x | 0, y: q.y | 0, d: amt, by: src ? src.id : null });
   if (src && src !== q) {
     src.dmgDealt += amt;
-    if (!opt.isSuper && !opt.noCharge) src.sc = Math.min(1, src.sc + amt / BR[src.bId].superCost);
+    if (!opt.isSuper && !opt.noCharge) src.sc = Math.min(1, src.sc + amt / (BR[src.bId].superCost * SUPER_MUL));
   }
   if (q.hp <= 0) kill(g, q, src);
 }
@@ -5624,9 +5681,9 @@ function spawnBullet(g, p, a, ang, extra = {}) {
   const ox = extra.ox || 0, oy = extra.oy || 0;
   const b = {
     id: g.nid++, owner: p.id, team: p.team, x: p.x + Math.cos(ang) * 22 + ox, y: p.y + Math.sin(ang) * 22 + oy,
-    vx: Math.cos(ang) * a.speed, vy: Math.sin(ang) * a.speed, life: a.range / a.speed, dmg: a.dmg * (p.dmgMul || 1), r: a.r || 10,
+    vx: Math.cos(ang) * a.speed * BULLET_MUL, vy: Math.sin(ang) * a.speed * BULLET_MUL, life: a.range / (a.speed * BULLET_MUL), dmg: a.dmg * (p.dmgMul || 1) * (p.ctrl === 'bot' && g.diff ? g.diff.dmg : 1), r: a.r || 10,
     vis: a.vis, pierce: !!a.pierce, bounce: a.bounce || 0, homing: !!a.homing, ret: !!a.ret, phase: 0, slow: a.slow || 0, stun: a.stun || 0,
-    splash: a.splash || 0, breakWalls: !!a.breakWalls, hit: new Set(), isSuper: !!extra.isSuper, noCharge: !!extra.noCharge, speed: a.speed,
+    splash: a.splash || 0, breakWalls: !!a.breakWalls, hit: new Set(), isSuper: !!extra.isSuper, noCharge: !!extra.noCharge, speed: a.speed * BULLET_MUL,
   };
   b.l0 = b.life;
   if (pointSolid(g.tiles, b.x, b.y) && !b.breakWalls) { b.x = p.x; b.y = p.y; }
@@ -5769,7 +5826,7 @@ function updateDash(p, dt, tiles, g) {
   if (d.k === 'leap') {
     d.lt += dt; const k = Math.min(1, d.lt / d.dur);
     p.x = d.sx + (d.tx - d.sx) * k; p.y = d.sy + (d.ty - d.sy) * k; p.z = Math.sin(k * Math.PI) * 130;
-    if (k >= 1) { p.z = 0; pushOut(tiles, p); p.dash = null; if (g) endDash(g, p, d); }
+    if (k >= 1) { p.z = heightAt(tiles, p.x, p.y); pushOut(tiles, p); p.dash = null; if (g) endDash(g, p, d); }
     return;
   }
   const dx = d.vx * dt, dy = d.vy * dt;
@@ -5811,11 +5868,25 @@ function stepGame(g, dt) {
   updateTurrets(g, dt);
   updateMode(g, dt);
 }
+function moveSpeed(p, b, bot) {
+  return b.speed * SPEED_MUL * (p.slowT > 0 ? 0.55 : 1) * (p.speedT > 0 ? 1.3 : 1) * (bot ? bot.spd : 1);
+}
+// vertical physics: shared by host sim and client prediction. o = {x,y,z,vz,jcd,air}; wantJump = edge-triggered
+function stepVertical(tiles, o, dt, wantJump) {
+  const gh = heightAt(tiles, o.x, o.y); o.jcd = (o.jcd || 0) - dt;
+  const ground = o.z <= gh + 0.5 && (o.vz || 0) <= 0;
+  if (ground) { o.z = gh; o.vz = 0; o.air = false; if (wantJump && o.jcd <= 0) { o.vz = JUMP_V; o.jcd = JUMP_CD; o.air = true; o.jumped = true; } }
+  if (ground && tileAt(tiles, Math.floor(o.x / TILE), Math.floor(o.y / TILE)) === 'J' && o.jcd <= 0) { o.vz = PAD_V; o.jcd = 0.35; o.air = true; o.padded = true; }
+  if (o.air || o.z > gh + 0.5 || o.vz > 0) {
+    o.vz -= GRAV * dt; o.z += o.vz * dt; o.air = true;
+    if (o.z <= gh && o.vz <= 0) { o.z = gh; o.vz = 0; o.air = false; o.landed = true; }
+  }
+}
 function updatePlayer(g, p, dt) {
   const b = BR[p.bId];
   p.cd -= dt; p.fpend -= dt; p.slowT -= dt; p.stunT -= dt; p.invisT -= dt; p.shieldT -= dt; p.speedT -= dt; p.protT -= dt;
   if (!p.alive) { if (MODE[g.mode].respawn && p.respawnT > 0) { p.respawnT -= dt; if (p.respawnT <= 0) respawn(g, p); } return; }
-  if (p.ammo < 3) p.ammo = Math.min(3, p.ammo + dt / b.reload);
+  if (p.ammo < 3) p.ammo = Math.min(3, p.ammo + dt / (b.reload * RELOAD_MUL));
   if (g.time - p.lastHurt > 3 && g.time - p.lastAtk > 3 && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.13 * dt);
   if (p.ctrl === 'bot') aiThink(g, p, dt);
   const inp = p.in, ox = p.x, oy = p.y;
@@ -5824,9 +5895,17 @@ function updatePlayer(g, p, dt) {
     if (inp.tp === p.tp && inp.has) { p.x = clamp(inp.x, PR, WW - PR); p.y = clamp(inp.y, PR, WH - PR); }
   } else {
     let mx = inp.mx, my = inp.my; const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; }
-    const spd = p.stunT > 0 ? 0 : b.speed * (p.slowT > 0 ? 0.55 : 1) * (p.speedT > 0 ? 1.3 : 1);
+    const spd = p.stunT > 0 ? 0 : moveSpeed(p, b, p.ctrl === 'bot' ? g.diff : null);
     moveCircle(g.tiles, p, (mx * spd + p.kbx) * dt, (my * spd + p.kby) * dt, PR);
     const k = Math.exp(-7 * dt); p.kbx *= k; p.kby *= k;
+  }
+  if (p.ctrl === 'remote') { if (inp.has && inp.tp === p.tp) { p.z = inp.z || 0; p.vz = inp.vz || 0; } }
+  else if (!p.dash) {
+    let wj = false; if (inp.jseq !== p.jseen) { p.jseen = inp.jseq; wj = p.stunT <= 0; }
+    stepVertical(g.tiles, p, dt, wj);
+    if (p.jumped) { p.jumped = false; ev(g, { t: 'jump', x: p.x | 0, y: p.y | 0, pad: 0 }); }
+    if (p.padded) { p.padded = false; ev(g, { t: 'jump', x: p.x | 0, y: p.y | 0, pad: 1 }); }
+    if (p.landed) { p.landed = false; ev(g, { t: 'land', x: p.x | 0, y: p.y | 0 }); }
   }
   p.vx = (p.x - ox) / dt; p.vy = (p.y - oy) / dt;
   p.moving = p.ctrl === 'remote' ? !!inp.mv : Math.hypot(p.vx, p.vy) > 25;
@@ -5979,7 +6058,7 @@ function updateMode(g, dt) {
       if (ny < 14 || ny > WH - 14 || pointSolid(g.tiles, B.x, ny + Math.sign(B.vy) * 12)) B.vy *= -0.7; else B.y = ny;
       const k = Math.pow(0.3, dt); B.vx *= k; B.vy *= k; B.spin = Math.hypot(B.vx, B.vy) / 40;
       if (Math.hypot(B.vx, B.vy) < 520) for (const p of g.players) {
-        if (!p.alive || B.cool[p.id] || p.z > 30) continue;
+        if (!p.alive || B.cool[p.id] || p.z - heightAt(g.tiles, p.x, p.y) > 30) continue;
         if (Math.hypot(p.x - B.x, p.y - B.y) < PR + 18) { B.holder = p.id; ev(g, { t: 'pickup', pid: p.id, x: B.x | 0, y: B.y | 0, k: 'ball' }); break; }
       }
     }
@@ -5989,13 +6068,13 @@ function updateMode(g, dt) {
   }
   if (m === 'knockout') {
     g.roundT += dt;
-    if (g.roundT > 35 && !g.gas) g.gas = { cx: WW / 2, cy: WH / 2, r: 1250 };
-    if (g.gas) g.gas.r = Math.max(200, g.gas.r - 22 * dt);
+    if (g.roundT > 35 && !g.gas) g.gas = { cx: WW / 2, cy: WH / 2, r: 1800 };
+    if (g.gas) g.gas.r = Math.max(220, g.gas.r - 26 * dt);
     const a0 = g.players.filter(p => p.team === 0 && p.alive).length, a1 = g.players.filter(p => p.team === 1 && p.alive).length;
     if (a0 === 0 || a1 === 0) roundEnd(g, a0 === 0 && a1 === 0 ? -1 : a0 === 0 ? 1 : 0);
   }
   if (m === 'showdown') {
-    g.gas.r = Math.max(170, 1300 - Math.max(0, g.time - 20) * 10);
+    g.gas.r = Math.max(190, 1900 - Math.max(0, g.time - 20) * 13);
     g.cubeT -= dt;
     if (g.cubeT <= 0 && g.cubes.length < 6) {
       g.cubeT = 6;
@@ -6062,6 +6141,7 @@ function computeFlow(tiles, tx, ty) {
       const nx = x + FLOW_DIRS[k][0], ny = y + FLOW_DIRS[k][1];
       if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
       const j = nx + ny * MW; if (D[j] >= 0 || blockC(tiles[j])) continue;
+      if (tiles.lv && Math.abs(tileCenterH(tiles, j) - tileCenterH(tiles, i)) > 24) continue;
       D[j] = D[i] + 1; q.push(j);
     }
   }
@@ -6075,12 +6155,12 @@ function aiCanSee(g, p, q) {
   return true;
 }
 function aiThink(g, p, dt) {
-  const b = BR[p.bId], A = p.ai || (p.ai = { flowKey: -1, flow: null, flowT: 0, strafe: Math.random() < 0.5 ? 1 : -1, strT: 0, fireT: rand(0.2, 0.6), stuckT: 0, wander: null, lastX: p.x, lastY: p.y, unstick: 0, ua: 0, skill: rand(0.7, 0.95) });
+  const b = BR[p.bId], A = p.ai || (p.ai = { flowKey: -1, flow: null, flowT: 0, strafe: Math.random() < 0.5 ? 1 : -1, strT: 0, fireT: rand(0.2, 0.6), stuckT: 0, wander: null, lastX: p.x, lastY: p.y, unstick: 0, ua: 0, skill: rand(g.diff.skill[0], g.diff.skill[1]) });
   const inp = p.in; inp.hold = false;
   if (!p.alive) return;
   A.fireT -= dt; A.strT -= dt; A.flowT -= dt;
   const melee = b.attack.kind === 'melee', lob = b.attack.kind === 'lob';
-  const range = melee ? b.attack.range + PR : b.attack.range * 0.92;
+  const range = melee ? b.attack.range + PR : b.attack.range * g.diff.rng;
   let tgt = null, td = 1e9;
   for (const q of g.players) {
     if (!q.alive || q.team === p.team || !aiCanSee(g, p, q)) continue;
@@ -6145,11 +6225,11 @@ function aiThink(g, p, dt) {
     const spd = b.attack.speed || 800;
     const lead = lob ? b.attack.dur : dT / spd;
     const px = tgt.x + tgt.vx * lead * 0.8 * A.skill, py = tgt.y + tgt.vy * lead * 0.8 * A.skill;
-    inp.aim = Math.atan2(py - p.y, px - p.x) + rand(-1, 1) * 0.17 * (1.7 - A.skill);
+    inp.aim = Math.atan2(py - p.y, px - p.x) + rand(-1, 1) * g.diff.jit * (1.7 - A.skill);
     inp.aimD = Math.hypot(px - p.x, py - p.y);
     const canHit = lob || losClear(g.tiles, p.x, p.y, tgt.x, tgt.y) || b.attack.bounce;
-    if (dT < range && canHit && p.ammo >= 1 && A.fireT <= 0 && A.seenT > 0.4 && !(g.ball && g.ball.holder === p.id)) {
-      inp.fseq++; A.fireT = melee ? 0.35 : rand(0.5, 1.1) / A.skill;
+    if (dT < range && canHit && p.ammo >= 1 && A.fireT <= 0 && A.seenT > g.diff.react && !(g.ball && g.ball.holder === p.id)) {
+      inp.fseq++; A.fireT = melee ? 0.6 : rand(g.diff.fire[0], g.diff.fire[1]) / A.skill;
     }
     if (p.sc >= 1) {
       const s = b.super, k = s.kind;
@@ -6316,7 +6396,7 @@ function disposeGroup(g) { while (g.children.length) { const c = g.children[0]; 
 
 // ---------------- floor texture ----------------
 function buildMapCanvas(view) {
-  const th = MAPS[view.mapId].theme, res = 1.4, cv = document.createElement('canvas'); cv.width = WW * res; cv.height = WH * res;
+  const th = MAPS[view.mapId].theme, res = 0.8, cv = document.createElement('canvas'); cv.width = WW * res; cv.height = WH * res;
   const c = cv.getContext('2d'); c.setTransform(res, 0, 0, res, 0, 0); const rnd = srand(view.mapId * 977 + 13);
   for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) { c.fillStyle = (tx + ty) % 2 ? th.floorA : th.floorB; c.fillRect(tx * TILE, ty * TILE, TILE, TILE); }
   c.strokeStyle = th.line; c.lineWidth = 1.2;
@@ -6430,7 +6510,7 @@ function r3BuildTiles(view) {
   const th = MAPS[view.mapId].theme, tiles = view.tiles, walls = [], crates = [], bushes = [], water = [];
   for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) { const ch = tiles[ty * MW + tx], x = tx * TILE + TILE / 2, z = ty * TILE + TILE / 2; if (ch === '#') walls.push([x, z, tx, ty]); else if (ch === 'C') crates.push([x, z, tx, ty]); else if (ch === 'B') bushes.push([x, z, tx, ty]); else if (ch === 'W') water.push([x, z, tx, ty]); }
   const rnd = srand(view.mapId * 53 + 5);
-  const inst = (geo, mat, list, f, cast = true, recv = true) => {
+  let inst = (geo, mat, list, f, cast = true, recv = true) => {
     const m = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length)); m.count = list.length; m.castShadow = cast; m.receiveShadow = recv; m.frustumCulled = false;
     list.forEach((it, i) => { const o = f(it, i); _s3.set(o.s[0], o.s[1], o.s[2]); _q.setFromEuler(new THREE.Euler(0, o.ry || 0, 0)); _m4.compose(_v3.set(o.p[0], o.p[1], o.p[2]), _q, _s3); m.setMatrixAt(i, _m4); if (o.c) m.setColorAt(i, _col.set(o.c)); });
     m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; R3.tiles.add(m); return m;
@@ -6439,6 +6519,11 @@ function r3BuildTiles(view) {
   const OL = SHARED.out || outMat();
   const WH1 = toon(0xffffff), matWallBase = WH1, matWallCap = WH1, matEdge = toon(th.wallEdge), matCrate = WH1, matPost = toon(th.crateSide);
   const outl = (geo, list, f) => { const m = inst(geo, OL, list, (it, i) => { const o = f(it, i); return { p: o.p, s: o.s.map(v => v * 1 + 3.4) }; }, false, false); return m; };
+  // ---- height offsets for props standing on plateaus ----
+  const hOf = (tx, ty) => LV_H[tiles.lv[ty * MW + tx]] || 0;
+  const _inst = inst;
+  inst = (geo, mat, list, f, cast, recv) => _inst(geo, mat, list, (it, i) => { const o = f(it, i); const tl = it.t || (it.length > 3 ? [it[2], it[3]] : null); if (tl) { const h = hOf(tl[0], tl[1]); if (h) o.p = [o.p[0], o.p[1] + h, o.p[2]]; } return o; }, cast, recv);
+  buildTerrain(view, th, tiles, _inst, vary);
   if (walls.length) {
     inst(GEO.box, matWallBase, walls, ([x, z]) => ({ p: [x, 19, z], s: [57, 38, 57], c: vary(th.wallSide, 0.12) }));
     inst(GEO.box, matWallCap, walls, ([x, z]) => ({ p: [x, 46, z], s: [60, 22, 60], c: vary(th.wallTop, 0.1) }));
@@ -6447,9 +6532,9 @@ function r3BuildTiles(view) {
   }
   if (crates.length) {
     inst(GEO.box, matCrate, crates, ([x, z]) => ({ p: [x, 26, z], s: [55, 52, 55], c: vary(th.crateTop, 0.1) }));
-    const posts = []; crates.forEach(([x, z]) => { for (const [dx, dz] of [[-25, -25], [25, -25], [-25, 25], [25, 25]]) posts.push([x + dx, z + dz]); });
+    const posts = []; crates.forEach(([x, z, tx, ty]) => { for (const [dx, dz] of [[-25, -25], [25, -25], [-25, 25], [25, 25]]) { const a = [x + dx, z + dz]; a.t = [tx, ty]; posts.push(a); } });
     inst(GEO.box, matPost, posts, ([x, z]) => ({ p: [x, 27, z], s: [8, 54, 8] }));
-    const bands = []; crates.forEach(([x, z]) => { bands.push([x, z, 0]); bands.push([x, z, 1]); });
+    const bands = []; crates.forEach(([x, z, tx, ty]) => { for (const k of [0, 1]) { const a = [x, z, k]; a.t = [tx, ty]; bands.push(a); } });
     inst(GEO.box, matPost, bands, ([x, z, k]) => ({ p: [x, 40, z], s: k ? [57, 7, 5] : [5, 7, 57] }), false);
     inst(GEO.box, matPost, bands, ([x, z, k]) => ({ p: [x, 13, z], s: k ? [57, 7, 5] : [5, 7, 57] }), false);
     outl(GEO.box, crates, ([x, z]) => ({ p: [x, 26, z], s: [55, 52, 55] }));
@@ -6465,13 +6550,74 @@ function r3BuildTiles(view) {
   R3.bush = null;
   if (bushes.length) {
     const spec = [[-14, 6, 17], [14, 6, 17], [0, -8, 19], [-12, -10, 13], [13, -10, 13], [0, 10, 16]], list = [];
-    bushes.forEach(([x, z, tx, ty], bi) => spec.forEach(([dx, dz, r]) => list.push({ x, z, dx, dz, r, bi, tx, ty })));
+    bushes.forEach(([x, z, tx, ty], bi) => spec.forEach(([dx, dz, r]) => list.push({ x, z, dx, dz, r, bi, tx, ty, hy: LV_H[tiles.lv[ty * MW + tx]] || 0 })));
     const geo = GEO.sph, mat = toon(0xffffff), m = new THREE.InstancedMesh(geo, mat, list.length); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
     const dark = new THREE.InstancedMesh(geo, toon(0xffffff), list.length); dark.castShadow = false; dark.frustumCulled = false;
     list.forEach((it, i) => { m.setColorAt(i, _col.set(vary(th.bush, 0.14))); dark.setColorAt(i, _col.set(th.bushDark)); });
     R3.bush = { m, dark, list, k: new Float32Array(bushes.length), bushes }; R3.tiles.add(dark, m);
     updateBushes(null, 0, true);
   }
+}
+// terrain: plateau blocks, ramp wedges, jump pads, themed ground scatter
+let WEDGE = null;
+function wedgeGeo() {
+  if (WEDGE) return WEDGE; const g = new THREE.BufferGeometry();
+  // unit wedge: x,z in [-.5,.5]; height 0 at x=-.5, 1 at x=+.5
+  const v = [[-.5, 0, -.5], [.5, 0, -.5], [.5, 1, -.5], [-.5, 0, .5], [.5, 0, .5], [.5, 1, .5]];
+  const idx = [0, 2, 1, 3, 4, 5, 0, 1, 4, 0, 4, 3, 1, 2, 5, 1, 5, 4, 0, 3, 5, 0, 5, 2];
+  const pos = []; idx.forEach(i => pos.push(...v[i])); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return WEDGE = g;
+}
+function buildTerrain(view, th, tiles, inst, vary) {
+  const rnd = srand(view.mapId * 131 + 7), plat1 = [], plat2 = [], ramps = [], pads = [];
+  for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) {
+    const i = ty * MW + tx, x = tx * TILE + TILE / 2, z = ty * TILE + TILE / 2, lv = tiles.lv[i], rp = tiles.rp[i];
+    if (lv >= 1) plat1.push([x, z, tx, ty]); if (lv >= 2) plat2.push([x, z, tx, ty]); if (rp) ramps.push([x, z, rp]); if (tiles[i] === 'J') pads.push([x, z]);
+  }
+  const mSide = toon(0xffffff), mTop = toon(0xffffff), OL = SHARED.out || outMat();
+  const topCol = (tx, ty) => (tx + ty) % 2 ? th.floorB : th.floorA, lift = hex => '#' + new THREE.Color(hex).multiplyScalar(1.28).getHexString();
+  if (plat1.length) {
+    inst(GEO.box, mSide, plat1, ([x, z]) => ({ p: [x, 18, z], s: [60, 36, 60], c: vary(th.wallSide, 0.1) }));
+    inst(GEO.box, mTop, plat1, ([x, z, tx, ty]) => ({ p: [x, 38.5, z], s: [58, 5, 58], c: lift(topCol(tx, ty)) }));
+    inst(GEO.box, OL, plat1, ([x, z]) => ({ p: [x, 20, z], s: [63.4, 43.4, 63.4] }), false, false);
+  }
+  if (plat2.length) {
+    inst(GEO.box, mSide, plat2, ([x, z]) => ({ p: [x, 58, z], s: [60, 36, 60], c: vary(th.wallSide, 0.1) }));
+    inst(GEO.box, mTop, plat2, ([x, z, tx, ty]) => ({ p: [x, 78.5, z], s: [58, 5, 58], c: lift(lift(topCol(tx, ty))) }));
+    inst(GEO.box, OL, plat2, ([x, z]) => ({ p: [x, 60, z], s: [63.4, 43.4, 63.4] }), false, false);
+  }
+  if (ramps.length) {
+    const rot = { 1: 0, 2: Math.PI, 3: -Math.PI / 2, 4: Math.PI / 2 };
+    inst(wedgeGeo(), mTop, ramps, ([x, z, r]) => ({ p: [x, 0, z], s: [60, 40, 60], ry: rot[r], c: lift(th.floorA) }));
+    inst(wedgeGeo(), OL, ramps, ([x, z, r]) => ({ p: [x, -1, z], s: [63.4, 43, 63.4], ry: rot[r] }), false, false);
+  }
+  // jump pads
+  R3.pads = [];
+  pads.forEach(([x, z]) => {
+    const g = grp(); g.position.set(x, 0, z);
+    g.add(P('cyl', 0x1b2a55, [26, 5, 26], [0, 2.5, 0])); g.add(P('cyl', 0x35f0ff, [21, 3, 21], [0, 5.5, 0], null, { mat: basic(0x35f0ff) }));
+    const ar = P('cone', 0xffffff, [9, 14, 9], [0, 14, 0], null, { mat: basic(0xffffff), outline: 0, cast: false }); g.add(ar);
+    const ring = new THREE.Mesh(GEO.ring, new THREE.MeshBasicMaterial({ color: 0x35f0ff, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide })); ring.position.y = 7; ring.scale.set(30, 1, 30); g.add(ring);
+    R3.tiles.add(g); R3.pads.push({ ring, ar });
+  });
+  // themed ground scatter (non-colliding)
+  const taken = new Set(); const okTile = (tx, ty) => tx > 0 && ty > 0 && tx < MW - 1 && ty < MH - 1 && tiles[ty * MW + tx] === '.' && !tiles.lv[ty * MW + tx] && !tiles.rp[ty * MW + tx];
+  const spawnNear = (tx, ty) => TEAM_SPAWNS.flat().concat(FFA_SPAWNS).some(([sx, sy]) => Math.abs(sx - tx) <= 1 && Math.abs(sy - ty) <= 1);
+  const spots = []; for (let n = 0; n < 900 && spots.length < 120; n++) { const tx = 1 + Math.floor(rnd() * (MW - 2)), ty = 1 + Math.floor(rnd() * (MH - 2)), k = tx + ',' + ty; if (taken.has(k) || !okTile(tx, ty) || spawnNear(tx, ty)) continue; taken.add(k); spots.push([tx * TILE + 10 + rnd() * 40, ty * TILE + 10 + rnd() * 40, rnd(), rnd()]); }
+  const D = [
+    { a: ['sph', '#ff6fb5', 0], b: ['cyl', '#ffffff', 1] },   // candy: lollipop
+    { a: ['box', '#3ae6ff', 0], b: ['cyl', '#4a5384', 1] },   // neon: vents/lights
+    { a: ['cone', '#d8f6ff', 0], b: ['sph', '#ffffff', 1] },  // frost: ice spikes/snow
+    { a: ['sph', '#ff7a5a', 0], b: ['cyl', '#f1e6c8', 1] },   // jungle: mushrooms
+    { a: ['cone', '#3b2530', 0], b: ['sph', '#ff7a1a', 1] },  // lava: rocks/embers
+  ][view.mapId];
+  const A = [], Bn = [], Cn = [];
+  spots.forEach(([x, z, r1, r2], i) => { const k = i % 3; (k === 0 ? A : k === 1 ? Bn : Cn).push([x, z, r1, r2]); });
+  const pick = n => GEO[n] || GEO.box;
+  if (view.mapId === 0) { inst(GEO.cyl, toon(0xffffff), A, ([x, z, a]) => ({ p: [x, 11, z], s: [2.5, 22, 2.5], c: '#f5ecd8' }), true); inst(GEO.sph, toon(0xffffff), A, ([x, z, a, b]) => ({ p: [x, 24, z], s: [9, 9, 4], ry: a * 3, c: ['#ff6fb5', '#6fd3ff', '#ffd23f', '#a974ff'][Math.floor(b * 4)] }), true); inst(GEO.sph, toon(0xffffff), Bn, ([x, z, a, b]) => ({ p: [x, 4, z], s: [6 + a * 4, 5, 6 + a * 4], c: ['#ff6fb5', '#7dffa8', '#ffb347'][Math.floor(b * 3)] }), true); inst(GEO.cone, toon(0xffffff), Cn, ([x, z, a]) => ({ p: [x, 6, z], s: [6, 12, 6], c: '#ffe3f1' }), true); }
+  else if (view.mapId === 1) { inst(GEO.box, toon(0xffffff), A, ([x, z, a]) => ({ p: [x, 5, z], s: [14 + a * 10, 10, 10 + a * 6], ry: a * 3, c: '#4a5384' }), true); inst(GEO.box, new THREE.MeshBasicMaterial({ color: 0xffffff }), Bn, ([x, z, a, b]) => ({ p: [x, 1.4, z], s: [26 + a * 20, 1.2, 3], ry: Math.floor(b * 2) * Math.PI / 2, c: ['#3ae6ff', '#ff4fd8'][Math.floor(b * 2)] }), false, false); inst(GEO.cyl, toon(0xffffff), Cn, ([x, z]) => ({ p: [x, 12, z], s: [3, 24, 3], c: '#66709e' }), true); }
+  else if (view.mapId === 2) { inst(GEO.cone, toon(0xffffff), A, ([x, z, a]) => ({ p: [x, 12 + a * 8, z], s: [7, 24 + a * 16, 7], c: '#d8f6ff' }), true); inst(GEO.sph, toon(0xffffff), Bn, ([x, z, a]) => ({ p: [x, 3, z], s: [14 + a * 8, 8, 12 + a * 8], c: '#ffffff' }), true); inst(GEO.cone, toon(0xffffff), Cn, ([x, z, a]) => ({ p: [x, 7, z], s: [5, 14, 5], c: '#9fe6ff' }), true); }
+  else if (view.mapId === 3) { inst(GEO.cyl, toon(0xffffff), A, ([x, z]) => ({ p: [x, 6, z], s: [3.6, 12, 3.6], c: '#f1e6c8' }), true); inst(GEO.sph, toon(0xffffff), A, ([x, z, a, b]) => ({ p: [x, 14, z], s: [10, 6, 10], c: ['#ff7a5a', '#b06bff', '#ffd23f'][Math.floor(b * 3)] }), true); inst(GEO.sph, toon(0xffffff), Bn, ([x, z, a]) => ({ p: [x, 5, z], s: [11 + a * 6, 8, 9 + a * 5], c: '#8c9a78' }), true); inst(GEO.cone, toon(0xffffff), Cn, ([x, z, a]) => ({ p: [x, 8, z], s: [4, 16, 4], ry: a, c: '#3f8f3c' }), true); }
+  else { inst(GEO.cone, toon(0xffffff), A, ([x, z, a]) => ({ p: [x, 8 + a * 4, z], s: [9 + a * 5, 16 + a * 8, 9 + a * 5], c: '#3b2530' }), true); inst(GEO.sph, new THREE.MeshBasicMaterial({ color: 0xffffff }), Bn, ([x, z, a]) => ({ p: [x, 2, z], s: [4 + a * 3, 2, 4 + a * 3], c: '#ff9a2a' }), false, false); inst(GEO.sph, toon(0xffffff), Cn, ([x, z, a]) => ({ p: [x, 5, z], s: [10 + a * 6, 8, 9], c: '#55303c' }), true); }
 }
 function waterTex(mapId) {
   const th = MAPS[mapId].theme, c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
@@ -6490,8 +6636,8 @@ function updateBushes(me, dt, force) {
   if (!B.dirty && !force) return; B.dirty = false;
   B.list.forEach((it, i) => {
     const k = B.k[it.bi], sy = 1 - k * 0.72, y = 22 * sy + (it.dz < 0 ? 4 : 0) * sy;
-    _q.identity(); _m4.compose(_v3.set(it.x + it.dx, y, it.z + it.dz), _q, _s3.set(it.r, it.r * 0.95 * sy, it.r)); B.m.setMatrixAt(i, _m4);
-    _m4.compose(_v3.set(it.x + it.dx, y - 3, it.z + it.dz), _q, _s3.set(it.r + 2.2, it.r * 0.95 * sy + 2.2, it.r + 2.2)); B.dark.setMatrixAt(i, _m4);
+    _q.identity(); _m4.compose(_v3.set(it.x + it.dx, y + (it.hy || 0), it.z + it.dz), _q, _s3.set(it.r, it.r * 0.95 * sy, it.r)); B.m.setMatrixAt(i, _m4);
+    _m4.compose(_v3.set(it.x + it.dx, y - 3 + (it.hy || 0), it.z + it.dz), _q, _s3.set(it.r + 2.2, it.r * 0.95 * sy + 2.2, it.r + 2.2)); B.dark.setMatrixAt(i, _m4);
   });
   B.m.instanceMatrix.needsUpdate = true; B.dark.instanceMatrix.needsUpdate = true; if (B.m.instanceColor) B.m.instanceColor.needsUpdate = true; if (B.dark.instanceColor) B.dark.instanceColor.needsUpdate = true;
 }
@@ -6586,6 +6732,7 @@ function getProj(vis, n) {
 }
 function r3Update(view, dt, me, fpOn) {
   const t = R.t;
+  if (R3.pads) R3.pads.forEach((pd, i) => { const k = (t * 1.6 + i * 0.37) % 1; pd.ring.scale.set(22 + k * 22, 1, 22 + k * 22); pd.ring.material.opacity = 0.9 * (1 - k); pd.ar.position.y = 14 + Math.sin(t * 5 + i) * 2.5; });
   // characters
   view.players.forEach((p, i) => {
     const ch = ensureChar(p, i); const vis = p.alive && visibleToMe(p, me, view) && !(fpOn && me && p.id === me.id);
@@ -6599,13 +6746,13 @@ function r3Update(view, dt, me, fpOn) {
     setAlpha(ch.M, p.invis ? (ally ? 0.4 : 0.22) : 1);
     animBrawler(ch.M, { t: t + i * 0.7, dt, moving: p.moving, recoil: rec, hurt });
     const col = isMe ? 0x5dff8a : ally ? 0x3aa0ff : 0xff4a5a; if (ch.lastCol !== col) { ch.lastCol = col; ch.ringM.color.set(col); }
-    const hz = p.z || 0; ch.blob.position.y = -hz + 0.6; ch.blob.scale.set(22 * (1 - Math.min(hz, 160) / 320), 1, 22 * (1 - Math.min(hz, 160) / 320)); ch.ring.position.y = -hz + 0.9; ch.slow.position.y = -hz + 0.8;
+    const gh = heightAt(view.tiles, p.x, p.y), hz = Math.max(0, (p.z || 0) - gh); ch.blob.position.y = -hz + 0.6; ch.blob.scale.set(22 * (1 - Math.min(hz, 160) / 320), 1, 22 * (1 - Math.min(hz, 160) / 320)); ch.ring.position.y = -hz + 0.9; ch.slow.position.y = -hz + 0.8;
     ch.ready.visible = !!(isMe && p.sc >= 1); if (ch.ready.visible) { const k = 1 + Math.sin(t * 8) * 0.1; ch.ready.scale.set(34 * k, 1, 34 * k); ch.ready.position.y = -hz + 1.2; }
     ch.shield.visible = !!p.shield; if (p.shield) { const k = 44 + Math.sin(t * 6) * 1.5; ch.shield.scale.set(k, k, k); }
     ch.prot.visible = !!p.prot; if (p.prot) ch.prot.rotation.y = t * 3; ch.slow.visible = !!p.slow;
     ch.stars.forEach((s, j) => { s.visible = !!p.stun; if (p.stun) { const a = t * 5 + j * TAU / 3; s.position.set(Math.cos(a) * 14, 84, Math.sin(a) * 14); s.rotation.y = a; } });
     if (p.speed && Math.random() < 0.4) part({ x: p.x + rand(-10, 10), y: p.y + rand(-8, 8), h: 10, kind: 'glow', col: '#ff5fb8', size: 7, life: 0.4 });
-    if (p.moving && Math.random() < 0.18 && !p.z) part({ x: p.x + rand(-8, 8), y: p.y + rand(-8, 8), vx: rand(-20, 20), vy: rand(-20, 20), vh: rand(10, 30), h: 4, kind: 'smoke', col: 'rgba(255,255,255,.7)', size: 5, life: 0.4 });
+    if (p.moving && Math.random() < 0.18 && hz < 3) part({ x: p.x + rand(-8, 8), y: p.y + rand(-8, 8), vx: rand(-20, 20), vy: rand(-20, 20), vh: rand(10, 30), h: 4, kind: 'smoke', col: 'rgba(255,255,255,.7)', size: 5, life: 0.4 });
   });
   // owls
   const seenO = {};
@@ -6701,10 +6848,10 @@ function r3Camera(view, me, dt, fpOn) {
     if (follow) {
       const tx = follow.x, tz = follow.y - sg * 80, k = R.focus.init ? 1 - Math.exp(-9 * dt) : 1; R.focus.init = true;
       const vw = 2 * d * tf * aspect * 0.92; let fx = tx; if (vw < WW + 160) fx = clamp(tx, vw / 2 - 90, WW - vw / 2 + 90); else fx = WW / 2;
-      R.focus.x += (fx - R.focus.x) * k; R.focus.z += (clamp(tz, 80, WH - 80) - R.focus.z) * k;
+      R.focus.x += (fx - R.focus.x) * k; R.focus.z += (clamp(tz, 80, WH - 80) - R.focus.z) * k; R.focus.y = (R.focus.y || 0) + (heightAt(view.tiles, follow.x, follow.y) * 0.8 - (R.focus.y || 0)) * Math.min(1, dt * 5);
     }
     const sx = (Math.random() - 0.5) * R.shake * 1.4, sz = (Math.random() - 0.5) * R.shake * 1.4;
-    cam.position.set(R.focus.x + sx, d * Math.sin(pitch), R.focus.z + sg * d * Math.cos(pitch) + sz); cam.rotation.order = 'XYZ'; cam.lookAt(R.focus.x, 0, R.focus.z);
+    const fy = R.focus.y || 0; cam.position.set(R.focus.x + sx, fy + d * Math.sin(pitch), R.focus.z + sg * d * Math.cos(pitch) + sz); cam.rotation.order = 'XYZ'; cam.lookAt(R.focus.x, fy, R.focus.z);
   }
   cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   R3.sun.position.set(R.focus.x - 380, 900, R.focus.z + 520); R3.sun.target.position.set(R.focus.x, 0, R.focus.z); R3.sun.target.updateMatrixWorld();
@@ -6873,6 +7020,8 @@ function handleEvent(e) {
   const me = R.myId;
   switch (e.t) {
     case 's': break;
+    case 'jump': if (onScreen(e.x, e.y)) { burst(e.x, e.y, e.pad ? 16 : 7, e.pad ? ['#35f0ff', '#ffffff'] : 'rgba(255,255,255,.8)', e.pad ? 220 : 90, e.pad ? 5 : 4, 0.4); SFX.play(e.pad ? 'dash' : 'click', e.pad ? 0.6 : 0.35); } break;
+    case 'land': if (onScreen(e.x, e.y)) burst(e.x, e.y, 6, 'rgba(255,255,255,.7)', 80, 4, 0.35); break;
     case 'shot': {
       if (e.pid != null) (R.fx[e.pid] || (R.fx[e.pid] = {})).atk = R.t;
       const ax = Math.cos(e.a), ay = Math.sin(e.a);
@@ -7057,7 +7206,7 @@ function startHostPeer() {
   });
   peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) { } });
 }
-function lobbyPublic() { return { code: LOBBY.code, mode: LOBBY.mode, map: LOBBY.map, members: LOBBY.members, status: LOBBY.status }; }
+function lobbyPublic() { return { code: LOBBY.code, mode: LOBBY.mode, map: LOBBY.map, diff: LOBBY.diff, members: LOBBY.members, status: LOBBY.status }; }
 function hostSend(conn, msg) { try { if (conn.open) conn.send(msg); } catch (e) { } }
 function hostBroadcast(msg) { for (const c of NET.conns.values()) hostSend(c, msg); }
 function broadcastLobby() { hostBroadcast({ t: 'lobby', L: lobbyPublic() }); renderLobby(); }
@@ -7083,7 +7232,7 @@ function hostOnData(conn, d) {
   else if (d.t === 'team' && !G) { const nt = 1 - m.team; if (teamCount(nt) < 3) { m.team = nt; broadcastLobby(); } }
   else if (d.t === 'i' && G) {
     const p = byId(G, conn.peer); if (!p || p.ctrl !== 'remote') return;
-    const I = p.in; I.x = +d.x || 0; I.y = +d.y || 0; I.aim = +d.a || 0; I.aimD = +d.d || 0; I.mv = !!d.mv; I.hold = !!d.h; I.fseq = d.f | 0; I.sseq = d.s | 0; I.tp = d.tp | 0; I.has = true;
+    const I = p.in; I.x = +d.x || 0; I.y = +d.y || 0; I.aim = +d.a || 0; I.aimD = +d.d || 0; I.mv = !!d.mv; I.hold = !!d.h; I.fseq = d.f | 0; I.sseq = d.s | 0; I.tp = d.tp | 0; I.jseq = d.j | 0; I.z = +d.z || 0; I.vz = +d.vz || 0; I.has = true;
   }
 }
 function hostOnClose(conn) {
@@ -7105,7 +7254,7 @@ function hostStart() {
     for (const t of [0, 1]) while (players.filter(p => p.team === t).length > 3) players.find(p => p.team === t).team = 1 - t;
     for (const t of [0, 1]) while (players.filter(p => p.team === t).length < 3) players.push({ id: 'bot' + (n++), name: names[n % names.length], bId: pickB(), team: t, bot: true });
   } else while (players.length < 6) players.push({ id: 'bot' + (n++), name: names[n % names.length], bId: pickB(), team: 0, bot: true });
-  const cfg = { mode: LOBBY.mode, map: LOBBY.map, players };
+  const cfg = { mode: LOBBY.mode, map: LOBBY.map, players, diff: LOBBY.diff || 'normal' };
   hostBroadcast({ t: 'start', cfg });
   startGame(cfg);
 }
@@ -7167,7 +7316,7 @@ setInterval(() => {
 
 // ===================== CLIENT PREDICTION / VIEW =====================
 const CL = {
-  cfg: null, tiles: null, view: null, me: null, myIdx: -1, snap: null, snapAt: 0, sendAcc: 0, firstSeen: new Map(),
+  cfg: null, tiles: null, view: null, me: null, myIdx: -1, snap: null, snapAt: 0, sendAcc: 0, firstSeen: new Map(), jseen: 0,
   start(cfg) {
     this.cfg = cfg; this.tiles = buildTiles(cfg.map, cfg.mode); this.myIdx = cfg.players.findIndex(p => p.id === NET.myId);
     const M = MODE[cfg.mode];
@@ -7176,7 +7325,7 @@ const CL = {
       players: cfg.players.map((s, i) => ({ id: s.id, name: s.name, bId: s.bId, team: M.team ? s.team : i, x: WW / 2, y: WH / 2, z: 0, aim: 0, hp: BR[s.bId].hp, maxHp: BR[s.bId].hp, ammo: 3, sc: 0, alive: true, gems: 0, power: 0, kills: 0, deaths: 0, init: false })),
       bullets: [], gems: [], cubes: [], turrets: [], zones: [], ball: null,
     };
-    this.me = { x: WW / 2, y: WH / 2, z: 0, dash: null, kbx: 0, kby: 0, tp: -1 };
+    this.me = { x: WW / 2, y: WH / 2, z: 0, vz: 0, jcd: 0, air: false, dash: null, kbx: 0, kby: 0, tp: -1 };
     this.snap = null; this.firstSeen = new Map();
   },
   startDash(d) { this.me.dash = Object.assign({}, d, { lt: 0 }); if (d.k === 'leap') { this.me.dash.sx = this.me.x; this.me.dash.sy = this.me.y; } },
@@ -7192,7 +7341,7 @@ const CL = {
       p.gems = a[8]; p.z = a[9]; p.tpN = a[10]; p.kills = a[11]; p.deaths = a[12]; p.power = a[13]; p.respawnT = a[14]; p.place = a[15]; p.dmg = a[16];
     });
     const mine = v.players[this.myIdx];
-    if (mine && mine.tpN !== this.me.tp) { this.me.tp = mine.tpN; this.me.x = mine.tx; this.me.y = mine.ty; this.me.dash = null; this.me.kbx = this.me.kby = 0; this.me.z = 0; }
+    if (mine && mine.tpN !== this.me.tp) { this.me.tp = mine.tpN; this.me.x = mine.tx; this.me.y = mine.ty; this.me.dash = null; this.me.kbx = this.me.kby = 0; this.me.z = heightAt(this.tiles, mine.tx, mine.ty); this.me.vz = 0; this.me.air = false; }
     v.timer = s.ti; v.score = s.sc; v.cd = s.cd; v.rw = s.rw; v.round = s.rd; v.gas = s.gas; v.over = s.ov; this.frozen = !!s.fr;
     v.gems = s.gm.map(a => ({ id: a[0], x: a[1], y: a[2] }));
     v.cubes = s.cu.map(a => ({ id: a[0], x: a[1], y: a[2] }));
@@ -7211,19 +7360,24 @@ const CL = {
       else {
         const b = BR[mine.bId];
         let mx = INPUT.mx, my = INPUT.my; const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; }
-        const spd = mine.stun || this.frozen ? 0 : b.speed * (mine.slow ? 0.55 : 1) * (mine.speed ? 1.3 : 1);
+        const spd = mine.stun || this.frozen ? 0 : b.speed * SPEED_MUL * (mine.slow ? 0.55 : 1) * (mine.speed ? 1.3 : 1);
         moveCircle(this.tiles, me, (mx * spd + me.kbx) * dt, (my * spd + me.kby) * dt, PR);
         const k = Math.exp(-7 * dt); me.kbx *= k; me.kby *= k;
+        let wj = false; if (INPUT.jseq !== this.jseen) { this.jseen = INPUT.jseq; wj = !mine.stun && !this.frozen; }
+        stepVertical(this.tiles, me, dt, wj);
+        if (me.jumped) { me.jumped = false; GAME.evq.push({ t: 'jump', x: me.x | 0, y: me.y | 0, pad: 0 }); }
+        if (me.padded) { me.padded = false; GAME.evq.push({ t: 'jump', x: me.x | 0, y: me.y | 0, pad: 1 }); }
+        if (me.landed) { me.landed = false; GAME.evq.push({ t: 'land', x: me.x | 0, y: me.y | 0 }); }
       }
     }
     this.sendAcc += dt;
     if (this.sendAcc >= 0.033) {
       this.sendAcc = 0;
-      clientSend({ t: 'i', x: Math.round(me.x), y: Math.round(me.y), a: +INPUT.aim.toFixed(3), d: Math.round(INPUT.aimD), mv: INPUT.moving ? 1 : 0, h: INPUT.firing ? 1 : 0, f: INPUT.fseq, s: INPUT.sseq, tp: me.tp });
+      clientSend({ t: 'i', x: Math.round(me.x), y: Math.round(me.y), a: +INPUT.aim.toFixed(3), d: Math.round(INPUT.aimD), mv: INPUT.moving ? 1 : 0, h: INPUT.firing ? 1 : 0, f: INPUT.fseq, s: INPUT.sseq, tp: me.tp, j: INPUT.jseq, z: Math.round(me.z), vz: Math.round(me.vz || 0) });
     }
     const k = 1 - Math.exp(-14 * dt);
     v.players.forEach((p, i) => {
-      if (i === this.myIdx) { p.x = me.x; p.y = me.y; if (me.dash && me.dash.k === 'leap') p.z = me.z; p.aim = INPUT.aim; p.moving = INPUT.moving && !mine.stun; return; }
+      if (i === this.myIdx) { p.x = me.x; p.y = me.y; p.z = me.z; p.aim = INPUT.aim; p.moving = INPUT.moving && !mine.stun; return; }
       if (p.tx != null) { p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k; }
     });
     // bullets (extrapolated)
@@ -7424,12 +7578,15 @@ const DEMO = {
 const thumbCache = {};
 function mapThumb(mapId) {
   if (thumbCache[mapId]) return thumbCache[mapId];
-  const cv = document.createElement('canvas'), s = 6; cv.width = MH * s; cv.height = MW * s;
+  const cv = document.createElement('canvas'), s = 6; cv.width = MH * s; cv.height = MW * s; /* thumb */
   const c = cv.getContext('2d'), th = MAPS[mapId].theme, tiles = buildTiles(mapId, 'bounty');
   for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) {
     const ch = tiles[ty * MW + tx];
+    const lvl = tiles.lv[ty * MW + tx], rmp = tiles.rp[ty * MW + tx];
     c.fillStyle = ch === '#' ? th.wallTop : ch === 'C' ? th.crateTop : ch === 'B' ? th.bush : ch === 'W' ? th.water : ((tx + ty) % 2 ? th.floorA : th.floorB);
     c.fillRect(ty * s, (MW - 1 - tx) * s, s, s);
+    if (lvl || rmp) { c.fillStyle = lvl === 2 ? 'rgba(255,255,255,.42)' : 'rgba(255,255,255,.22)'; c.fillRect(ty * s, (MW - 1 - tx) * s, s, s); }
+    if (ch === 'J') { c.fillStyle = '#35f0ff'; c.fillRect(ty * s + 1, (MW - 1 - tx) * s + 1, s - 2, s - 2); }
     if (ch === '#' || ch === 'C') { c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(ty * s, (MW - 1 - tx) * s + s - 2, s, 2); }
   }
   thumbCache[mapId] = cv; return cv;
@@ -7460,6 +7617,7 @@ function renderLobby() {
     if (host) d.onclick = () => { SFX.play('click'); LOBBY.map = i; afterLobbyChange(); };
     mp.appendChild(d);
   });
+  const df = $('lb-diff'); if (df) { df.textContent = '🤖 BOTS: ' + BOT_DIFF[LOBBY.diff || 'normal'].name.toUpperCase(); df.style.display = host ? '' : 'none'; }
   const mb = $('mode-banner');
   mb.style.background = `linear-gradient(120deg, ${M.color}, ${darken(M.color, 0.45)})`;
   mb.innerHTML = `<div class="mbi">${M.icon}</div><div><h3>${M.name}</h3><p>${M.desc}</p><p class="tiny" style="margin-top:6px">MAP: ${MAPS[LOBBY.map].name.toUpperCase()} — ${MAPS[LOBBY.map].desc}</p></div>`;
@@ -7498,13 +7656,13 @@ function afterLobbyChange() { if (NET.mode === 'host') broadcastLobby(); else re
 
 // ===================== GAME CONTROL =====================
 const GAME = { active: false, evq: [], hostTimer: 0, lastStep: 0, acc: 0, lastFrame: 0, endShown: false, cfg: null, overAt: 0 };
-const INPUT = { keys: {}, mx: 0, my: 0, aim: 0, aimD: 200, firing: false, fseq: 0, sseq: 0, superAim: false, sx: innerWidth / 2, sy: innerHeight / 2, moving: false, active: true, fpYaw: -Math.PI / 2, fpPitch: -0.28 };
+const INPUT = { keys: {}, mx: 0, my: 0, aim: 0, aimD: 200, firing: false, fseq: 0, sseq: 0, jseq: 0, superAim: false, sx: innerWidth / 2, sy: innerHeight / 2, moving: false, active: true, fpYaw: -Math.PI / 2, fpPitch: -0.28 };
 function startGame(cfg) {
   hideModal();
   GAME.cfg = cfg; GAME.active = true; GAME.evq = []; GAME.endShown = false;
   R.myId = NET.myId; R.parts = []; R.fx = {}; R.mapDirty = true; R.view = null; hudCache = {}; R.lastSc = 0; r3Reset();
   $('killfeed').innerHTML = ''; $('scr-end').classList.remove('active');
-  INPUT.fseq = 0; INPUT.sseq = 0; INPUT.firing = false; INPUT.superAim = false;
+  INPUT.fseq = 0; INPUT.sseq = 0; INPUT.jseq = 0; INPUT.firing = false; INPUT.superAim = false;
   if (NET.mode === 'client') { G = null; CL.start(cfg); }
   else {
     G = createGame(cfg); GAME.acc = 0; GAME.lastStep = performance.now(); NET.outEv = []; NET.snapAcc = 0;
@@ -7529,7 +7687,7 @@ function hostTick() {
   if (!G) return;
   const now = performance.now(); let el = Math.min(0.25, (now - GAME.lastStep) / 1000); GAME.lastStep = now; GAME.acc += el;
   const me = byId(G, NET.myId);
-  if (me) { const I = me.in; I.mx = INPUT.mx; I.my = INPUT.my; I.aim = INPUT.aim; I.aimD = INPUT.aimD; I.hold = INPUT.firing; I.fseq = INPUT.fseq; I.sseq = INPUT.sseq; }
+  if (me) { const I = me.in; I.mx = INPUT.mx; I.my = INPUT.my; I.aim = INPUT.aim; I.aimD = INPUT.aimD; I.hold = INPUT.firing; I.fseq = INPUT.fseq; I.sseq = INPUT.sseq; I.jseq = INPUT.jseq; }
   let steps = 0;
   while (GAME.acc >= 1 / 60 && steps < 15) { stepGame(G, 1 / 60); GAME.acc -= 1 / 60; steps++; }
   if (G.events.length) { for (const e of G.events) { GAME.evq.push(e); if (NET.mode === 'host') NET.outEv.push(e); } G.events.length = 0; }
@@ -7658,6 +7816,7 @@ function init2() {
     if (NET.mode === 'client') clientSend({ t: 'team' });
     else { const me = LOBBY.members.find(m => m.id === NET.myId); const nt = 1 - me.team; if (teamCount(nt) < 3) { me.team = nt; afterLobbyChange(); } else toast('That team is full!'); }
   });
+  click('lb-diff', () => { if (!isHostLike()) return; const k = ['easy', 'normal', 'hard']; LOBBY.diff = k[(k.indexOf(LOBBY.diff || 'normal') + 1) % 3]; SFX.play('click'); afterLobbyChange(); });
   click('lb-start', () => { if (isHostLike()) hostStart(); });
   click('join-go', () => joinLobby($('join-code').value));
   click('join-cancel', hideModal);
@@ -7681,7 +7840,7 @@ function init2() {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
       INPUT.keys[e.code] = true;
-      if (e.code === 'Space') { INPUT.fseq++; INPUT.firing = true; }
+      if (e.code === 'Space' && !e.repeat) INPUT.jseq++;
       if (e.code === 'KeyV') toggleFP();
       if (e.code === 'KeyE' || e.code === 'KeyQ' || e.code === 'ShiftLeft') INPUT.superAim = true;
       if (e.code === 'Escape') { if ($('modal').classList.contains('show')) hideModal(); else showModal('confirm'); }
@@ -7689,7 +7848,7 @@ function init2() {
   });
   addEventListener('keyup', e => {
     INPUT.keys[e.code] = false;
-    if (e.code === 'Space') INPUT.firing = false;
+    
     if ((e.code === 'KeyE' || e.code === 'KeyQ' || e.code === 'ShiftLeft') && INPUT.superAim) { INPUT.superAim = false; INPUT.sseq++; }
   });
   addEventListener('blur', () => { INPUT.keys = {}; INPUT.firing = false; INPUT.superAim = false; });
