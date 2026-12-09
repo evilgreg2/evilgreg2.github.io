@@ -488,7 +488,7 @@ kbd { font-family: var(--body); font-weight: 700; background: rgba(255,255,255,.
       <div id="super-icon">★</div>
       <div id="super-name"></div>
     </div>
-    <div id="hud-help"><kbd>WASD</kbd> move · <kbd>Mouse</kbd> aim · <kbd>V</kbd> first person · <kbd>Wheel</kbd> zoom · <kbd>Click</kbd> attack · <kbd>Right-click</kbd>/<kbd>E</kbd> super</div>
+    <div id="hud-help"><kbd>WASD</kbd> move · <kbd>Mouse</kbd> aim · <kbd>V</kbd> first person · <kbd>Wheel</kbd> zoom · <kbd>Click</kbd> attack (hold to charge) · <kbd>Right-click</kbd>/<kbd>E</kbd> super</div>
     <button class="view-btn" id="btn-view" title="Toggle first person (V)">EYE_ICO FIRST PERSON (V)</button>
     <button class="icon-btn" id="btn-exit" title="Leave match">CLOSE_ICO</button>
   </div>
@@ -4820,7 +4820,7 @@ const BRAWLERS = [
     super: { kind: 'emp', dist: 270, dmg: 900, r: 150, stun: 1.4, range: 270 },
     attackName: 'Arc Bolt', attackDesc: 'Fires a crackling bolt of lightning that ricochets off walls up to two times.',
     superName: 'EMP Overload', superDesc: 'Zaps forward and detonates an EMP that damages and stuns nearby enemies.',
-    deco: 'robot', weapon: 'tesla' },
+    deco: 'robot', weapon: 'tesla', charge: { t: 0.7, lo: 1, hi: 1.35, fx: 'pow', botK: 0.4 } },
   { id: 'rook', name: 'Rook', title: 'Iron Bastion', rarity: 'Rare', role: 'Tank',
     hp: 5600, speed: 205, reload: 1.2, superCost: 3300,
     colors: { skin: '#ffd2a8', body: '#8e9bb5', accent: '#ffcf3d', hair: '#6b4a2b', dark: '#2e3548' },
@@ -4828,7 +4828,7 @@ const BRAWLERS = [
     super: { kind: 'leap', range: 340, dmg: 1600, r: 150 },
     attackName: 'Castle Crusher', attackDesc: 'A mighty hammer swing that smashes every enemy in a wide arc.',
     superName: 'Siege Slam', superDesc: 'Leaps over walls and lands with an earth-shaking slam.',
-    deco: 'helmet', weapon: 'hammer' },
+    deco: 'helmet', weapon: 'hammer', charge: { t: 0.8, lo: 1, hi: 1.4, fx: 'pow', botK: 0.3 } },
   { id: 'pip', name: 'Pip', title: 'Long Shot', rarity: 'Epic', role: 'Sniper',
     hp: 2600, speed: 210, reload: 2.0, superCost: 3000,
     colors: { skin: '#fff1e0', body: '#ff8c2e', accent: '#4c8a55', hair: '#ff8c2e', dark: '#6b3510' },
@@ -4836,7 +4836,7 @@ const BRAWLERS = [
     super: { kind: 'laser', speed: 1900, range: 820, dmg: 1800, r: 24, range2: 820 },
     attackName: 'Tail Tracer', attackDesc: 'One precise, high-velocity shot from extreme range.',
     superName: 'Fox Fire Laser', superDesc: 'A piercing beam that tears through enemies AND walls.',
-    deco: 'fox', weapon: 'sniper' },
+    deco: 'fox', weapon: 'sniper', charge: { t: 1.0, lo: 1, hi: 1.25, fx: 'pow', botK: 0.4 } },
   { id: 'bubbles', name: 'Bubbles', title: 'Soap Star', rarity: 'Rare', role: 'Support',
     hp: 3400, speed: 215, reload: 1.2, superCost: 2600,
     colors: { skin: '#ffd9c2', body: '#4fd1ff', accent: '#ff7ad9', hair: '#ff9ad5', dark: '#1b5a7a' },
@@ -4844,7 +4844,7 @@ const BRAWLERS = [
     super: { kind: 'shield', r: 230, heal: 900, dur: 3.5, range: 0 },
     attackName: 'Bubble Burst', attackDesc: 'Blows three bouncy bubbles that ricochet off walls once.',
     superName: 'Foam Fortress', superDesc: 'Wraps herself and nearby allies in shields that block 60% damage and heal.',
-    deco: 'goggles', weapon: 'watergun' },
+    deco: 'goggles', weapon: 'watergun', charge: { t: 0.7, lo: 1, hi: 1.3, fx: 'size', botK: 0.4 } },
   { id: 'thorn', name: 'Thorn', title: 'Bramble Druid', rarity: 'Super Rare', role: 'Controller',
     hp: 4200, speed: 210, reload: 1.4, superCost: 3200,
     colors: { skin: '#c8e6a0', body: '#3aa35a', accent: '#ff6fa8', hair: '#2f6b2a', dark: '#163d1f' },
@@ -4852,7 +4852,7 @@ const BRAWLERS = [
     super: { kind: 'bramble', range: 380, r: 135, dur: 4.5, dps: 380, slow: true, lobDur: 0.7 },
     attackName: 'Needle Spray', attackDesc: 'Scatters a wide fan of razor thorns. Devastating up close.',
     superName: 'Briar Patch', superDesc: 'Hurls a seed that sprouts a thorny thicket, slowing and shredding enemies.',
-    deco: 'leafcrown', weapon: 'staff' },
+    deco: 'leafcrown', weapon: 'staff', charge: { t: 0.7, lo: 1, hi: 1.0, fx: 'count', extra: 3, botK: 0.3 } },
   { id: 'nova', name: 'Nova', title: 'Star Cadet', rarity: 'Epic', role: 'Damage',
     hp: 3000, speed: 210, reload: 1.3, superCost: 3000,
     colors: { skin: '#ffe0cc', body: '#7b5cff', accent: '#ffe14a', hair: '#2b1f6b', dark: '#24125e' },
@@ -4860,7 +4860,7 @@ const BRAWLERS = [
     super: { kind: 'meteor', range: 460, dmg: 2000, r: 155, lobDur: 1.0, breakWalls: true },
     attackName: 'Stardust Burst', attackDesc: 'Rapid-fires three shooting stars in quick succession.',
     superName: 'Meteor Call', superDesc: 'Summons a flaming meteor that obliterates enemies and walls.',
-    deco: 'spacehelmet', weapon: 'blaster' },
+    deco: 'spacehelmet', weapon: 'blaster', charge: { t: 0.95, lo: 0.55, hi: 1.55, fx: 'pow', botK: 0.6 } },
   { id: 'grim', name: 'Grim', title: 'Soul Collector', rarity: 'Mythic', role: 'Assassin',
     hp: 4200, speed: 210, reload: 1.5, superCost: 3000,
     colors: { skin: '#f2efe6', body: '#3b2f5c', accent: '#7dffb2', hair: '#2a2142', dark: '#160f2b' },
@@ -4868,7 +4868,7 @@ const BRAWLERS = [
     super: { kind: 'harvest', r: 175, dmg: 1300, lifesteal: 0.5, range: 0 },
     attackName: 'Boomerang Reaper', attackDesc: 'Throws a spinning scythe that slices enemies going out AND coming back.',
     superName: 'Soul Harvest', superDesc: 'A whirling reap around him that drains life from every enemy hit.',
-    deco: 'skull', weapon: 'scythe' },
+    deco: 'skull', weapon: 'scythe', charge: { t: 0.8, lo: 1, hi: 1.3, fx: 'reach', botK: 0.4 } },
   { id: 'kiko', name: 'Kiko', title: 'Shadow Paw', rarity: 'Mythic', role: 'Assassin',
     hp: 2800, speed: 245, reload: 1.0, superCost: 2400,
     colors: { skin: '#f5f5f5', body: '#2c2c40', accent: '#ff4f7b', hair: '#2c2c40', dark: '#0e0e18' },
@@ -4884,7 +4884,7 @@ const BRAWLERS = [
     super: { kind: 'megabomb', range: 420, dmg: 2200, r: 175, lobDur: 0.9, breakWalls: true },
     attackName: 'Lob Job', attackDesc: 'Tosses a bomb over walls that explodes on impact.',
     superName: 'Big Boom Theory', superDesc: 'A colossal bomb that flattens enemies and blasts walls apart.',
-    deco: 'bear', weapon: 'bomb' },
+    deco: 'bear', weapon: 'bomb', charge: { t: 0.85, lo: 0.7, hi: 1.3, fx: 'reach', botK: 0.7 } },
   { id: 'frost', name: 'Frost', title: 'Glacier Yeti', rarity: 'Epic', role: 'Controller',
     hp: 3900, speed: 205, reload: 1.2, superCost: 3000,
     colors: { skin: '#9fd8ff', body: '#eaf7ff', accent: '#5ec8ff', hair: '#ffffff', dark: '#2a5a7a' },
@@ -4892,7 +4892,7 @@ const BRAWLERS = [
     super: { kind: 'blizzard', range: 420, r: 175, dur: 4.5, dps: 300, slow: true },
     attackName: 'Twin Icicles', attackDesc: 'Launches two parallel ice shards that chill and slow enemies.',
     superName: 'Whiteout', superDesc: 'Calls a blizzard at the target that freezes enemies in their tracks.',
-    deco: 'yeti', weapon: 'icestaff' },
+    deco: 'yeti', weapon: 'icestaff', charge: { t: 0.6, lo: 1, hi: 1.3, fx: 'pow', botK: 0.4 } },
   { id: 'melody', name: 'Melody', title: 'Pop Sensation', rarity: 'Legendary', role: 'Support',
     hp: 3100, speed: 215, reload: 1.3, superCost: 2800,
     colors: { skin: '#ffd9c7', body: '#ff5fb8', accent: '#7af0ff', hair: '#b05cff', dark: '#6b1450' },
@@ -4900,7 +4900,7 @@ const BRAWLERS = [
     super: { kind: 'encore', r: 270, heal: 1600, speedDur: 3, range: 0 },
     attackName: 'Bass Drop', attackDesc: 'Belts out a huge sonic wave that pierces through enemies.',
     superName: 'Encore!', superDesc: 'A show-stopping chorus that heals and speeds up herself and nearby allies.',
-    deco: 'idol', weapon: 'mic' },
+    deco: 'idol', weapon: 'mic', charge: { t: 0.8, lo: 0.85, hi: 1.4, fx: 'size', botK: 0.4 } },
   { id: 'rex', name: 'Rex', title: 'Dino Kid', rarity: 'Rare', role: 'Tank',
     hp: 6000, speed: 222, reload: 0.85, superCost: 3200,
     colors: { skin: '#ffd2b0', body: '#4cd964', accent: '#ffe24a', hair: '#7a4a2a', dark: '#1d6b2c' },
@@ -4908,7 +4908,7 @@ const BRAWLERS = [
     super: { kind: 'rampage', dist: 440, dmg: 1200, range: 440 },
     attackName: 'Chomp Chomp', attackDesc: 'A quick, ferocious bite. Reloads super fast.',
     superName: 'Jurassic Rampage', superDesc: 'Charges forward smashing through walls and trampling enemies.',
-    deco: 'dino', weapon: 'claws' },
+    deco: 'dino', weapon: 'claws', combo: 3 },
   { id: 'luna', name: 'Luna', title: 'Moon Witch', rarity: 'Legendary', role: 'Controller',
     hp: 3000, speed: 210, reload: 1.3, superCost: 2800,
     colors: { skin: '#f2e1ff', body: '#5a3aa8', accent: '#ffd84a', hair: '#e7e3ff', dark: '#22124a' },
@@ -4916,7 +4916,7 @@ const BRAWLERS = [
     super: { kind: 'familiar', range: 300, hp: 2200, life: 12, dmg: 380 },
     attackName: 'Moonseeker', attackDesc: 'Casts a magic orb that curves toward nearby enemies.',
     superName: 'Owl Familiar', superDesc: 'Summons a moon owl that auto-fires at enemies for 12 seconds.',
-    deco: 'witch', weapon: 'wand' },
+    deco: 'witch', weapon: 'wand', charge: { t: 0.7, lo: 1, hi: 1.3, fx: 'pow', botK: 0.4 } },
   { id: 'jet', name: 'Jet', title: 'Rocket Rider', rarity: 'Mythic', role: 'Damage',
     hp: 3200, speed: 220, reload: 1.4, superCost: 3000,
     colors: { skin: '#e9b48a', body: '#2fd0c0', accent: '#ff6a2e', hair: '#1a1a1a', dark: '#0f4a45' },
@@ -4924,7 +4924,7 @@ const BRAWLERS = [
     super: { kind: 'barrage', range: 450, dmg: 700, r: 85, n: 6, scatter: 115 },
     attackName: 'Sky Rocket', attackDesc: 'Fires a rocket that explodes on impact, splashing nearby enemies.',
     superName: 'Rocket Rain', superDesc: 'Calls down a barrage of six rockets over the target area.',
-    deco: 'pilot', weapon: 'launcher' },
+    deco: 'pilot', weapon: 'launcher', charge: { t: 0.8, lo: 1, hi: 1.25, fx: 'pow', botK: 0.4 } },
 ];
 const BR = {}; BRAWLERS.forEach((b, i) => { b.idx = i; BR[b.id] = b; });
 
@@ -6018,6 +6018,441 @@ function animGLB(M, st) {
   const h = st.hurt || 0; for (const m of M.ctx.mats) if (m.isMeshToonMaterial) m.emissive.setRGB(h * 0.9, h * 0.9, h * 0.9);
 }
 
+// ===================== FIRST-PERSON VIEWMODELS =====================
+// Camera space: x right, y up, forward = -z. Every brawler gets bespoke hands + weapon built from primitives.
+const FPV = { scene: null, cam: null, rig: null, id: null, chg: 0, pre: 0, preT: -9, zoomK: 0, hp: 0, flinch: 0, lastN: 0 };
+const TAU2 = Math.PI * 2, FPS = 0.82, FPD = 40, FPK = 1.18;
+const e_out = u => 1 - Math.pow(1 - clamp(u, 0, 1), 3), e_in = u => Math.pow(clamp(u, 0, 1), 2), e_io = u => { u = clamp(u, 0, 1); return u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; };
+const lerp1 = (a, b, k) => a + (b - a) * k;
+const Fk = {
+  box: (c, sx, sy, sz, x, y, z, rx = 0, ry = 0, rz = 0, o) => P('box', c, [sx, sy, sz], [x, y, z], [rx, ry, rz], Object.assign({ ot: 0.45, cast: false }, o)),
+  cyl: (c, r, len, x, y, z, o) => P('cyl', c, [r, len, r], [x, y, z], [Math.PI / 2, 0, 0], Object.assign({ ot: 0.45, cast: false }, o)),
+  cylx: (c, r, len, x, y, z, o) => P('cyl', c, [r, len, r], [x, y, z], [0, 0, Math.PI / 2], Object.assign({ ot: 0.45, cast: false }, o)),
+  cyly: (c, r, len, x, y, z, o) => P('cyl', c, [r, len, r], [x, y, z], [0, 0, 0], Object.assign({ ot: 0.45, cast: false }, o)),
+  sph: (c, r, x, y, z, o) => P('sph', c, [r], [x, y, z], null, Object.assign({ ot: 0.45, cast: false }, o)),
+  cone: (c, r, len, x, y, z, o) => P('cone', c, [r, len, r], [x, y, z], [-Math.PI / 2, 0, 0], Object.assign({ ot: 0.4, cast: false }, o)),
+  tor: (c, r, x, y, z, o) => P('tor', c, [r], [x, y, z], null, Object.assign({ ot: 0.35, cast: false }, o)),
+  em: (geo, col, op, sc, x, y, z, add) => { const m = new THREE.Mesh(GEO[geo], basic(col, op, add)); m.scale.set(sc[0], sc[1] === undefined ? sc[0] : sc[1], sc[2] === undefined ? sc[0] : sc[2]); m.position.set(x, y, z); return m; },
+  glow: (col, size, op, x, y, z) => { const s = glow(col, size, op); s.position.set(x, y, z); return s; },
+  ps: (g, x, y, z, rx = 0, ry = 0, rz = 0) => { g.position.set(x, y, z); g.rotation.set(rx, ry, rz); },
+};
+function fpShape(pts, depth, col, bevel = 0.18) {
+  const sh = new THREE.Shape(); pts.forEach((p, i) => i ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1])); sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1 }); geo.translate(0, 0, -depth / 2);
+  const m = new THREE.Mesh(geo, toon(col)); const ol = new THREE.Mesh(geo, outMat()); ol.scale.setScalar(1.045); m.add(ol); return m;
+}
+function fpCurveShape(spec, depth, col) {
+  const sh = new THREE.Shape(); sh.moveTo(spec[0][0], spec[0][1]);
+  for (let i = 1; i < spec.length; i++) { const s = spec[i]; if (s.length === 4) sh.quadraticCurveTo(s[0], s[1], s[2], s[3]); else sh.lineTo(s[0], s[1]); }
+  const geo = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: 0.15, bevelSize: 0.15, bevelSegments: 1, curveSegments: 14 }); geo.translate(0, 0, -depth / 2);
+  const m = new THREE.Mesh(geo, toon(col)); const ol = new THREE.Mesh(geo, outMat()); ol.scale.setScalar(1.05); m.add(ol); return m;
+}
+const glassMat = (col, op = 0.35) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false });
+const glowMat = col => new THREE.MeshBasicMaterial({ color: col });
+
+// a stylised gloved hand, knuckles forward (-z), forearm sleeve trailing back/down
+function fpHand(C, side = 1, o = {}) {
+  const g = grp(), skin = o.skin || C.skin, sleeve = o.sleeve || C.body;
+  g.add(Fk.box(skin, 5.2, 4.4, 5.4, 0, 0, 0));
+  for (let i = 0; i < 4; i++) g.add(Fk.box(skin, 1.22, 1.4, 3.3, -1.9 + i * 1.27, -1.1, -3.1, -0.45));
+  g.add(Fk.box(skin, 1.6, 1.6, 3.5, -side * 3.1, 0.9, -1.3, 0, 0.35 * side, 0));
+  if (!o.noCuff) g.add(Fk.cyl(o.cuff || C.accent, 3.45, 1.7, 0, 0, 3.0));
+  const arm = grp(); arm.position.set(0, 0, 3.6); arm.rotation.set(1.0, 0, -0.35 * side); const AL = o.armLen || 15; arm.add(Fk.cyl(sleeve, 2.0, AL, 0, 0, AL / 2)); g.add(arm);
+  return g;
+}
+
+const FPB = {};
+// ---- Blaze: flame cannon ----
+FPB.blaze = (root, b, C) => {
+  const A = grp(); root.add(A); A.userData.bp = [9.5, -8.2, -23]; A.userData.br = [0.02, 0.1, 0];
+  A.add(fpHand(C, 1));
+  A.add(Fk.cyl(C.body, 3.2, 20, 0, 3.6, -9));
+  A.add(Fk.cyl(C.accent, 2.4, 15, 0, 7.6, -7));          // fuel tank
+  A.add(Fk.tor(C.dark, 2.5, 0, 7.6, -3), Fk.tor(C.dark, 2.5, 0, 7.6, -11));
+  A.add(Fk.cyl(C.dark, 2.4, 11, 0, 3.6, -23));
+  const lip = Fk.tor(C.accent, 3.4, 0, 3.6, -29); A.add(lip);
+  A.add(Fk.box(C.dark, 2, 5, 2.6, 0, -1.4, -1.5));
+  const L = fpHand(C, -1); L.position.set(-0.4, -0.2, -15); L.rotation.set(0.0, 0.05, 0.0); A.add(L);
+  A.add(Fk.box(C.dark, 2.2, 3.2, 2.6, 0, 0.8, -15));
+  const heat = Fk.glow('#ffb020', 8, 0.6, 0, 3.6, -30), pilot = Fk.cone('#ffd23a', 0.8, 2.4, 0, 0.6, -29.5, { mat: glowMat('#ffb020') });
+  A.add(heat, pilot);
+  const bulb = Fk.sph('#ff7a2a', 1.7, 3.3, 2, -15); A.add(bulb);
+  return s => {
+    const fl = 0.85 + Math.sin(s.t * 21) * 0.15; heat.material.opacity = (0.25 + (s.hold ? 0.6 : 0)) * fl; heat.scale.setScalar(6 + (s.hold ? 6 : 0) + fl);
+    pilot.scale.set(1, 1 + fl * 0.6, 1 + fl * 0.5);
+    if (s.hold) { A.position.x += (Math.random() - 0.5) * 0.18; A.position.y += (Math.random() - 0.5) * 0.18; }
+    L.position.z = -15 + (s.hold ? Math.sin(s.t * 26) * 0.5 : 0); bulb.scale.setScalar(1.7 + (s.hold ? Math.sin(s.t * 26) * 0.3 : 0));
+  };
+};
+// ---- Volt: tesla rifle with live arcs + dial ----
+FPB.volt = (root, b, C) => {
+  const A = grp(); root.add(A); A.userData.bp = [9, -7.7, -21]; A.userData.br = [0.03, 0.1, 0];
+  A.add(fpHand(C, 1));
+  A.add(Fk.box(C.dark, 3.2, 4.8, 10, 0, 0.6, 5.5));
+  A.add(Fk.box(C.body, 4.6, 4.8, 13, 0, 3.2, -4.5));
+  A.add(Fk.cyl(C.dark, 1.5, 20, 0, 3.6, -22));
+  const rings = []; for (let i = 0; i < 5; i++) { const r = Fk.tor(C.accent, 2.9 - i * 0.12, 0, 3.6, -14.5 - i * 3.6); A.add(r); rings.push(r); }
+  const orbM = glowMat('#fff6a0'), orb = new THREE.Mesh(GEO.sph, orbM); orb.scale.setScalar(2.1); orb.position.set(0, 3.6, -34); A.add(orb);
+  const og = Fk.glow('#ffe84a', 8, 0.7, 0, 3.6, -34); A.add(og);
+  const arcs = []; for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(GEO.box, glowMat('#fff6a0')); m.scale.set(0.35, 0.35, 5); A.add(m); arcs.push(m); }
+  const dial = grp(); dial.position.set(-3.5, 3.2, -9); A.add(dial);
+  dial.add(Fk.cylx(C.accent, 2.3, 1.1, 0, 0, 0), Fk.box(C.dark, 0.9, 0.9, 3.2, -0.8, 0, 0)); const knob = Fk.sph(C.dark, 0.9, -0.9, 0, 1.9); dial.add(knob);
+  const L = fpHand(C, -1); L.position.set(-6.8, 2.6, -8); L.rotation.set(0.1, 0.9, 0.2); A.add(L);
+  return s => {
+    dial.rotation.x = s.chg * 14 + s.t * 0.6; const k = s.chg;
+    L.position.y = 3.2 + Math.cos(dial.rotation.x) * 1.1 - 0.6; L.position.z = -9 + Math.sin(dial.rotation.x) * 1.1;
+    og.scale.setScalar(6 + k * 9 + Math.sin(s.t * 30) * k * 1.5); og.material.opacity = 0.35 + k * 0.65; orb.scale.setScalar(2 + k * 1.2);
+    rings.forEach((r, i) => { r.scale.setScalar((2.9 - i * 0.12) * (1 + (Math.sin(s.t * 18 - i) * 0.05 * k))); });
+    arcs.forEach((m, i) => { const on = k > 0.08 && Math.random() < 0.35 + k * 0.6; m.visible = on; if (on) { const z = -14 - Math.random() * 18, a = Math.random() * TAU2, r = 2.6 + Math.random() * 2; m.position.set(Math.cos(a) * r, 3.6 + Math.sin(a) * r, z); m.rotation.set((Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 0.7, Math.random() * 3); m.scale.set(0.25 + k * 0.2, 0.25 + k * 0.2, 2 + Math.random() * 4); } });
+    if (k > 0.95) { A.position.x += (Math.random() - 0.5) * 0.25; A.position.y += (Math.random() - 0.5) * 0.25; }
+  };
+};
+// ---- Rook: two-handed war hammer ----
+FPB.rook = (root, b, C) => {
+  const A = grp(); root.add(A); A.userData.bp = [5.5, -8.2, -21]; A.userData.sc = 0.82; A.userData.br = [0, 0.08, 0];
+  const H = grp(); A.add(H);
+  H.add(Fk.cyl('#7a5230', 1.5, 36, 0, 0, -10));
+  H.add(Fk.box(C.body, 17, 9.5, 9, 0, 0, -31, 0, 0, 0));
+  H.add(Fk.box(C.dark, 3.4, 10.6, 10, 8.2, 0, -31), Fk.box(C.dark, 3.4, 10.6, 10, -8.2, 0, -31));
+  H.add(Fk.box(C.accent, 1.6, 10.8, 10.4, 3.2, 0, -31), Fk.box(C.accent, 1.6, 10.8, 10.4, -3.2, 0, -31));
+  H.add(Fk.cone(C.dark, 1.6, 4, 0, 6.4, -31)); H.children[H.children.length - 1].rotation.set(0, 0, 0);
+  H.add(Fk.sph(C.accent, 1.9, 0, 0, 8.2));
+  const R1 = fpHand(C, 1); R1.position.set(0, 0, 0); R1.rotation.set(0, 0, 0); H.add(R1);
+  const L = fpHand(C, -1); L.position.set(-0.4, 0, -9); H.add(L);
+  const swingPose = (rx) => { H.rotation.x = rx; };
+  return s => {
+    const rear = 0.3 + s.chg * 0.95; let rx = rear, px = 0, pz = 0;
+    if (s.since < 0.45 && s.pre > 0 || s.since < 0.32) {
+      const top = 0.3 + (s.pre || 0) * 0.95, u = s.since / 0.34;
+      rx = u < 0.38 ? lerp1(top, top + 0.25, e_out(u / 0.38)) : u < 0.62 ? lerp1(top + 0.25, -0.6, e_in((u - 0.38) / 0.24)) : lerp1(-0.6, 0.3, e_io((u - 0.62) / 0.38));
+      pz = u > 0.4 && u < 0.7 ? -3 : 0;
+    }
+    swingPose(rx); H.position.set(px, -s.chg * 1.2, pz + s.chg * 3);
+    A.position.z += s.chg * 2; if (s.chg > 0.95) { A.position.x += (Math.random() - 0.5) * 0.2; }
+  };
+};
+// ---- Pip: scoped long rifle with bolt action ----
+FPB.pip = (root, b, C) => {
+  const A = grp(); root.add(A); A.userData.bp = [8, -7.2, -19]; A.userData.br = [0.03, 0.06, 0];
+  A.add(fpHand(C, 1));
+  A.add(Fk.box('#8a5a2c', 3.2, 5, 11, 0, 0.2, 6));
+  A.add(Fk.box(C.body, 3.6, 4.2, 12, 0, 2.5, -4));
+  A.add(Fk.box('#8a5a2c', 3.0, 2.6, 14, 0, 1.4, -17));
+  A.add(Fk.cyl(C.dark, 1.0, 20, 0, 3, -26), Fk.cyl(C.dark, 1.7, 3.2, 0, 3, -37));
+  A.add(Fk.cyl('#2d3b3a', 1.9, 12, 0, 6.6, -6), Fk.cyl('#2d3b3a', 2.5, 3, 0, 6.6, -12.5), Fk.cyl('#2d3b3a', 2.3, 2.6, 0, 6.6, 0));
+  A.add(Fk.em('disc', '#7fe0ff', 1, [2.2], 0, 6.6, -14.1)); A.children[A.children.length - 1].rotation.x = Math.PI / 2;
+  A.add(Fk.box(C.dark, 1.2, 1.6, 2.4, 0, 4.9, -3), Fk.box(C.dark, 1.2, 1.6, 2.4, 0, 4.9, -9.5));
+  const bolt = grp(); bolt.position.set(2.6, 3.6, -2.5); bolt.add(Fk.cylx(C.accent, 0.55, 3.4, 1.7, 0, 0), Fk.sph(C.accent, 1.2, 3.5, 0, 0)); A.add(bolt);
+  const L = fpHand(C, -1); L.position.set(-0.3, 0.1, -16); L.rotation.set(0.1, 0, 0); A.add(L);
+  const fox = Fk.glow('#ffb060', 6, 0.0, 0, 3, -38); A.add(fox);
+  return s => {
+    let k = 0; if (s.since < 0.7) { const u = s.since / 0.7; k = u < 0.25 ? e_out(u / 0.25) : u < 0.55 ? 1 : 1 - e_io((u - 0.55) / 0.45); }
+    bolt.position.z = -2.5 + k * 4; bolt.rotation.z = k * 0.9 * (s.since < 0.35 ? 1 : 0);
+    L.position.y = 0.1 - (s.since < 0.7 ? Math.sin(s.since / 0.7 * 3.14) * 0.6 : 0);
+    fox.material.opacity = s.chg * 0.8; fox.scale.setScalar(4 + s.chg * 6);
+    const sway = (1 - s.chg * 0.9); A.position.x += Math.sin(s.t * 1.4) * 0.35 * sway; A.position.y += Math.cos(s.t * 1.7) * 0.3 * sway;
+    A.position.x -= s.chg * 3.2; A.position.y -= s.chg * 6.5; A.rotation.y += s.chg * 0.1;
+  };
+};
+// ---- Bubbles: bubble blaster with tank, wand ring and pump ----
+FPB.bubbles = (root, b, C) => {
+  const A = grp(); root.add(A); A.userData.bp = [9, -8.2, -22]; A.userData.br = [0.02, 0.1, 0];
+  A.add(fpHand(C, 1));
+  A.add(Fk.cyl(C.body, 3.5, 15, 0, 3.2, -8));
+  A.add(Fk.cyl(C.accent, 2.4, 6, 0, 3.2, -19));
+  A.add(Fk.box(C.dark, 2, 5, 2.6, 0, -1.4, -1));
+  const tank = new THREE.Mesh(GEO.sph, glassMat('#c9f4ff', 0.42)); tank.scale.set(4.6, 4.6, 4.6); tank.position.set(0, 8.4, -5); A.add(tank);
+  const tOl = new THREE.Mesh(GEO.sph, outMat()); tOl.scale.set(1.04, 1.04, 1.04); tank.add(tOl);
+  const water = new THREE.Mesh(GEO.sph, glowMat('#3bb8ff')); water.position.set(0, 8.4, -5); A.add(water);
+  const wand = Fk.tor(C.accent, 4.6, 0, 3.2, -23); A.add(wand);
+  const film = new THREE.Mesh(new THREE.CircleGeometry(4.4, 28), glassMat('#ff9ad5', 0.28)); film.position.set(0, 3.2, -23); A.add(film);
+  const bub = new THREE.Mesh(GEO.sph, glassMat('#e6fbff', 0.5)); bub.position.set(0, 3.2, -23); A.add(bub); const bOl = new THREE.Mesh(GEO.sph, new THREE.MeshBasicMaterial({ color: '#ff9ad5', side: THREE.BackSide })); bOl.scale.setScalar(1.06); bub.add(bOl);
+  const pump = grp(); pump.position.set(0, -0.8, -12); pump.add(Fk.cyl(C.dark, 2.3, 9, 0, 0, 0), Fk.tor(C.accent, 2.3, 0, 0, -3.8)); A.add(pump);
+  const L = fpHand(C, -1); L.position.set(-0.2, -1.4, -12); L.rotation.set(0.15, 0, 0); A.add(L);
+  const flo = []; for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(GEO.sph, glassMat('#e6fbff', 0.5)); m.scale.setScalar(0.8 + i * 0.25); A.add(m); flo.push(m); }
+  return s => {
+    const lvl = clamp(s.ammo / 3, 0.12, 1); water.scale.set(3.7 * lvl, 3.7 * lvl, 3.7 * lvl); water.position.y = 8.4 - (1 - lvl) * 2.2;
+    const r = 0.6 + s.chg * 3.9 + Math.sin(s.t * 5) * 0.12 * s.chg; bub.scale.setScalar(r); bub.visible = s.chg > 0.02 || s.since < 0.0;
+    const pk = s.hold || s.chg > 0 ? Math.sin(s.t * 13) * 2.4 : (s.since < 0.3 ? Math.sin(s.since / 0.3 * 3.14) * -2.4 : 0); pump.position.z = -12 + pk; L.position.z = -12 + pk;
+    flo.forEach((m, i) => { const ph = s.t * (0.7 + i * 0.25) + i * 2; m.position.set(Math.sin(ph) * (4 + i), 11 + Math.cos(ph * 1.3) * 2 + i, -8 - Math.cos(ph) * 3); m.visible = i < 2 + Math.round(s.chg * 2); });
+    film.scale.setScalar(1 + Math.sin(s.t * 4) * 0.02);
+  };
+};
+// ---- Thorn: living vine staff, grows thorns as you charge ----
+FPB.thorn = (root, b, C) => {
+  const A = grp(); root.add(A); A.userData.bp = [9.5, -8.2, -21]; A.userData.br = [0.25, 0.14, -0.05];
+  A.add(fpHand(C, 1));
+  A.add(Fk.cyl('#7a5230', 1.35, 38, 0, 0, -15));
+  const thorns = [];
+  for (let i = 0; i < 14; i++) { const a = i * 2.1, z = -4 - i * 2.3, th = Fk.cone('#d9f0a8', 0.55, 2.6, Math.cos(a) * 1.8, Math.sin(a) * 1.8, z, { ot: 0.2 }); th.lookAt(Math.cos(a) * 6, Math.sin(a) * 6, z - 0.0); th.rotateX(-Math.PI / 2 * 0); A.add(th); thorns.push(th); }
+  for (let i = 0; i < 6; i++) A.add(Fk.tor(C.body, 1.65, 0, 0, -6 - i * 5.4));
+  const head = grp(); head.position.set(0, 0, -35); A.add(head);
+  head.add(Fk.sph(C.accent, 2.2, 0, 0, 0, { mat: glowMat(C.accent) }));
+  for (let i = 0; i < 5; i++) { const a = i / 5 * TAU2, pt = Fk.sph('#ffd0e4', 1.7, Math.cos(a) * 2.6, Math.sin(a) * 2.6, 0.2); pt.scale.set(1.7, 1.1, 0.8); pt.rotation.z = a; head.add(pt); }
+  const hg = Fk.glow('#ff6fa8', 7, 0.5, 0, 0, -35); A.add(hg);
+  const L = grp(); L.position.set(-9.5, -9.5, -17); root.add(L); const lh = fpHand(C, -1); lh.rotation.set(-0.5, 0, 0.5); L.add(lh);
+  const seed = grp(); seed.position.set(0, 4, -3); L.add(seed); seed.add(Fk.sph('#7ac94a', 1.8, 0, 0, 0), Fk.cone('#3aa35a', 0.9, 2.4, 0, 0, -2.4)); const sg = Fk.glow('#b8ff80', 5, 0.5, 0, 4, -3); L.add(sg);
+  A.userData.extra = L;
+  return s => {
+    thorns.forEach((t, i) => { const k = clamp(s.chg * 15 - i * 0.9 + 1.2, 0.0, 1); t.scale.setScalar(Math.max(0.001, k)); });
+    hg.scale.setScalar(5 + s.chg * 8); head.rotation.z = s.t * 0.6;
+    L.position.set(-9.5 + Math.sin(s.t * 1.4) * 0.3, -9.5 + Math.cos(s.t * 1.8) * 0.4, -17); seed.rotation.y = s.t * 1.8; seed.position.y = 4 + Math.sin(s.t * 2.4) * 0.6; seed.scale.setScalar(1 + s.chg * 0.5);
+    sg.position.copy(L.position).add(new THREE.Vector3(0, 4, -3)); sg.material.opacity = 0.3 + s.chg * 0.5;
+    if (s.sup < 0.5) L.position.y += Math.sin(s.sup / 0.5 * 3.14) * 2;
+    if (s.since < 0.2) L.position.y -= 0.5;
+  };
+};
+// ---- Nova: alien ray gun with an ooze chamber that fills as it charges ----
+FPB.nova = (root, b, C) => {
+  const A = grp(); root.add(A); A.userData.bp = [9, -7.7, -21]; A.userData.br = [0.03, 0.12, 0];
+  A.add(fpHand(C, 1));
+  A.add(Fk.box(C.body, 5.2, 5.4, 15, 0, 2.2, -8));
+  A.add(Fk.box('#ece6ff', 4.4, 6.6, 6, 0, 2.2, 2.2));
+  A.add(Fk.box(C.dark, 2.2, 5.5, 2.8, 0, -1.8, -1));
+  const barrelM = new THREE.MeshToonMaterial({ color: C.dark, gradientMap: GRAD3 }); const barrel = new THREE.Mesh(GEO.cyl, barrelM); barrel.scale.set(1.8, 15, 1.8); barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 3, -24); A.add(barrel);
+  const bo = new THREE.Mesh(GEO.cyl, outMat()); bo.scale.setScalar(1.12); barrel.add(bo);
+  const emit = Fk.tor(C.accent, 2.9, 0, 3, -31.5); A.add(emit);
+  const lensM = glowMat('#c8ff6a'), lens = new THREE.Mesh(GEO.sph, lensM); lens.scale.set(2, 2, 1.2); lens.position.set(0, 3, -31.2); A.add(lens);
+  const fin1 = Fk.cone(C.accent, 1.2, 6, 0, 7.4, -4, { ot: 0.3 }); fin1.rotation.set(0.5, 0, 0); const fin2 = Fk.cone(C.accent, 1.2, 4, 0, 7.4, 1, { ot: 0.3 }); fin2.rotation.set(0.5, 0, 0); A.add(fin1, fin2);
+  // ooze chamber
+  const chamber = new THREE.Mesh(new THREE.CapsuleGeometry(2.6, 12, 6, 14), glassMat('#d8ffe0', 0.3)); chamber.rotation.x = Math.PI / 2; chamber.position.set(0, 7.2, -8); A.add(chamber);
+  const chOl = new THREE.Mesh(new THREE.CapsuleGeometry(2.6, 12, 6, 14), outMat()); chOl.scale.setScalar(1.05); chamber.add(chOl);
+  [-14, -8, -2].forEach(z => A.add(Fk.tor(C.accent, 2.7, 0, 7.2, z)));
+  const ooze = new THREE.Mesh(GEO.cyl, glowMat('#8dff3a')); ooze.rotation.x = Math.PI / 2; A.add(ooze);
+  const oozeTop = new THREE.Mesh(GEO.sph, glowMat('#b6ff6a')); A.add(oozeTop);
+  const bubs = []; for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(GEO.sph, glowMat('#eaffc0')); A.add(m); bubs.push(m); }
+  const cg = Fk.glow('#8dff3a', 14, 0.2, 0, 7.2, -8); A.add(cg);
+  const pulse = new THREE.Mesh(GEO.ring, new THREE.MeshBasicMaterial({ color: '#c8ff6a', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); pulse.rotation.x = Math.PI / 2; pulse.rotation.set(Math.PI / 2, 0, 0); pulse.position.set(0, 3, -33); A.add(pulse);
+  const crank = grp(); crank.position.set(-3.5, 2.4, -7); A.add(crank); crank.add(Fk.cylx(C.accent, 2.6, 1.0, 0, 0, 0), Fk.box(C.dark, 1.0, 0.9, 3.6, -0.7, 0, 0));
+  const knob = Fk.sph(C.dark, 1.0, -1.2, 0, 2.2); crank.add(knob);
+  const L = fpHand(C, -1); L.position.set(-7.2, 2.4, -5.5); L.rotation.set(0.1, 0.85, 0.2); A.add(L);
+  const ZB = -14, ZF = -2, LEN = ZF - ZB;
+  return s => {
+    const k = Math.max(s.chg, 0.0), fill = 0.1 + 0.9 * k, len = LEN * fill, zc = ZB + len / 2;
+    ooze.scale.set(2.25, Math.max(0.01, len), 2.25); ooze.position.set(0, 7.2, zc); oozeTop.scale.setScalar(2.25); oozeTop.position.set(0, 7.2, ZB + len);
+    const pul = 1 + (k > 0.95 ? Math.sin(s.t * 40) * 0.08 : 0); ooze.scale.x = ooze.scale.z = 2.25 * pul;
+    bubs.forEach((m, i) => { const ph = (s.t * (0.8 + i * 0.13) + i * 0.7) % 1, bz = ZB + 1 + (len - 2) * ((i * 0.37 + s.t * 0.05) % 1); m.position.set(Math.sin(i * 2 + s.t * 2) * 1.2, 6.2 + ph * 2.4, bz); m.scale.setScalar(0.28 + (i % 3) * 0.12); m.visible = len > 3 && bz < ZB + len - 0.5; });
+    cg.material.opacity = 0.15 + k * 0.85 * (k > 0.95 ? 0.75 + Math.sin(s.t * 40) * 0.25 : 1); cg.scale.setScalar(12 + k * 12);
+    barrelM.color.set(C.dark).lerp(new THREE.Color('#8dff3a'), k * 0.85); barrelM.emissive.set('#8dff3a').multiplyScalar(k * 0.55);
+    lens.scale.set(2 + k * 1.2, 2 + k * 1.2, 1.2); lensM.color.set('#c8ff6a').lerp(new THREE.Color('#ffffff'), k * 0.6);
+    crank.rotation.x = s.t * 2 + k * 30 + (s.hold ? s.t * 14 : 0);
+    const cr = crank.rotation.x; L.position.y = 2.4 + Math.cos(cr) * 1.2 - 0.4; L.position.z = -5.5 + Math.sin(cr) * 1.2 + 0.4;
+    if (s.since < 0.26) { const u = s.since / 0.26; pulse.material.opacity = 1 - u; pulse.scale.setScalar(2 + u * 14); } else pulse.material.opacity = 0;
+    if (k > 0.9) { A.position.x += (Math.random() - 0.5) * 0.28 * (k - 0.85) * 6; A.position.y += (Math.random() - 0.5) * 0.28 * (k - 0.85) * 6; }
+    A.position.z += k * 1.4;
+  };
+};
+// ---- Grim: scythe that actually leaves your hand ----
+FPB.grim = (root, b, C) => {
+  const A = grp(); root.add(A); A.userData.bp = [8.5, -8.2, -21]; A.userData.br = [0.15, 0.1, -0.12];
+  A.add(fpHand(C, 1));
+  const S = grp(); A.add(S);
+  S.add(Fk.cyl('#4a3a6a', 1.15, 40, 0, 0, -16), Fk.sph(C.accent, 1.6, 0, 0, 5));
+  const blade = fpCurveShape([[0, -1.2], [-9, -3.2, -18, 4.5], [-24, 15], [-17.5, 11.4], [-9, 2.8, 0, 2.2]], 0.7, '#dbe2ee'); blade.position.set(0, 0, -33); blade.scale.setScalar(1.35); blade.rotation.x = Math.PI / 2; blade.rotation.y = 0; S.add(blade);
+  const edge = fpCurveShape([[0, -1.6], [-9, -3.7, -18.4, 4.4], [-24.4, 15.4], [-23.4, 14.4], [-18, 3.9, -9, -2.6, 0, -1.4]].map(p => p.length === 6 ? [p[0], p[1]] : p), 0.2, C.accent); edge.visible = false;
+  const bg = Fk.glow(C.accent, 9, 0.5, -14, 0, -32); S.add(bg);
+  const rune = Fk.sph(C.accent, 0.9, -1.8, 0.2, -36, { mat: glowMat(C.accent) }); S.add(rune);
+  const L = fpHand(C, -1); L.position.set(-0.3, 0, -9); S.add(L);
+  return s => {
+    const k = s.chg; let vis = 1, sc = 1, thr = 0;
+    if (s.since < 0.95) { if (s.since < 0.12) thr = e_out(s.since / 0.12); else if (s.since < 0.8) { vis = 0; thr = 1 - e_io((s.since - 0.12) / 0.5); } else { vis = 1; sc = 0.4 + 0.6 * e_out((s.since - 0.8) / 0.15); } }
+    S.visible = vis > 0; S.scale.setScalar(sc);
+    A.position.z -= thr * 4; A.rotation.y -= thr * 0.55;
+    A.position.x += k * 3.2; A.position.y += k * 1.4; A.rotation.y += k * 0.5; A.rotation.z -= k * 0.35;
+    bg.material.opacity = 0.3 + k * 0.7; bg.scale.setScalar(8 + k * 8); S.rotation.z = Math.sin(s.t * 1.2) * 0.03;
+    if (s.since > 0.78 && s.since < 1.05) S.rotation.z += Math.sin((s.since - 0.78) / 0.27 * 3.14) * 0.5;
+    if (vis === 0) { A.position.y -= 0.4; }
+  };
+};
+// ---- Kiko: flicks shuriken from a fan in the off-hand ----
+FPB.kiko = (root, b, C) => {
+  const A = grp(); root.add(A); A.userData.bp = [9, -7.2, -22]; A.userData.br = [0.1, 0.12, 0];
+  A.add(fpHand(C, 1, { skin: '#f5f5f5', sleeve: C.body }));
+  const starPts = [[0, 11], [2.4, 2.4], [11, 0], [2.4, -2.4], [0, -11], [-2.4, -2.4], [-11, 0], [-2.4, 2.4]];
+  const mk = (col, sc) => { const g = grp(); g.add(fpShape(starPts, 0.9, col)); g.add(Fk.cyl(C.dark, 1.5, 1.4, 0, 0, 0)); g.scale.setScalar(sc); return g; };
+  const star = mk(C.accent, 0.62); star.position.set(0, 5, -3.5); star.rotation.set(-0.5, 0.2, 0); A.add(star);
+  const L = grp(); L.position.set(-10, -10, -18); root.add(L); const lh = fpHand(C, -1, { skin: '#f5f5f5' }); lh.rotation.set(-0.25, 0, 0.3); L.add(lh);
+  const fan = []; for (let i = 0; i < 3; i++) { const g = mk('#d8dbe8', 0.5); g.position.set(-1 + i * 1.6, 4.4, -4 - i * 0.2); g.rotation.set(-0.6, 0.1 * i, (i - 1) * 0.5); L.add(g); fan.push(g); }
+  const sg = Fk.glow(C.accent, 8, 0.6, 0, 5, -3.5); A.add(sg);
+  return s => {
+    const refill = clamp((s.since - 0.12) / 0.25, 0, 1); star.visible = s.ammo >= 1 || s.since > 0.5; star.scale.setScalar(0.62 * (s.since < 0.12 ? 0.001 : e_out(refill)) + 0.001); star.rotation.z = s.t * 5; sg.position.copy(star.position); sg.material.opacity = star.visible ? 0.4 : 0;
+    A.rotation.y -= s.rec * 0.55; A.position.x -= s.rec * 2; A.rotation.z += s.rec * 0.4;
+    fan.forEach((g, i) => { const have = clamp(s.ammo - i, 0, 1); g.visible = have > 0.05; g.scale.setScalar(0.5 * e_out(have)); g.rotation.z = (i - 1) * 0.5 + Math.sin(s.t * 1.6 + i) * 0.05; });
+    L.position.set(-10 + Math.sin(s.t * 1.3) * 0.3, -10 + Math.cos(s.t * 1.7) * 0.3 + (s.since < 0.25 ? 0.5 : 0), -18);
+    if (s.sup < 0.4) { A.position.z -= Math.sin(s.sup / 0.4 * 3.14) * 4; }
+  };
+};
+// ---- Boomer: a big lit bomb; pull back to throw further ----
+FPB.boomer = (root, b, C) => {
+  const A = grp(); root.add(A); A.userData.bp = [7.5, -7.2, -21]; A.userData.sc = 0.74; A.userData.br = [0, 0.05, 0];
+  const bomb = grp(); bomb.position.set(0, 6.4, -3); A.add(bomb);
+  bomb.add(Fk.sph('#2b2b35', 6.4, 0, 0, 0), Fk.tor(C.accent, 4.9, 0, 0.8, 0), Fk.cyly('#1a1a22', 1.8, 2.4, 0, 6.4, 0));
+  bomb.children[1].rotation.x = Math.PI / 2 - 0.35; bomb.children[1].scale.set(4.9, 4.9, 4.9);
+  const shine = Fk.sph('#6a6a80', 1.3, -2.4, 3.2, 3.8, { outline: 0 }); shine.scale.set(1.3, 0.7, 0.5); bomb.add(shine);
+  const fuseSeg = []; let fx = 0, fy = 7.6, fz = 0; for (let i = 0; i < 9; i++) { const sg = Fk.sph('#c8a070', 0.6, fx, fy, fz, { ot: 0.2 }); bomb.add(sg); fuseSeg.push(sg); fx += Math.sin(i * 0.9) * 0.4 + 0.15; fy += 0.9; fz += Math.cos(i * 0.7) * 0.3 - 0.1; }
+  const spark = Fk.glow('#ffb020', 5, 1, 0, 0, 0), spark2 = Fk.glow('#fff3a0', 2.4, 1, 0, 0, 0); bomb.add(spark, spark2);
+  A.add(fpHand(C, 1));
+  const L = fpHand(C, -1); L.position.set(-5.4, 4.4, -2.4); L.rotation.set(0.5, -0.5, 0.5); A.add(L);
+  return s => {
+    const k = s.chg; let vis = 1, sc = 1, yy = 0;
+    if (s.since < 0.65) { if (s.since < 0.1) { vis = 1; } else { vis = 0; } }
+    else if (s.since < 1.0) { vis = 1; const u = e_out((s.since - 0.65) / 0.35); sc = 0.2 + 0.8 * u; yy = -5 * (1 - u); }
+    if (s.ammo < 1 && s.since > 0.5) { vis = 0; }
+    bomb.visible = vis > 0; bomb.scale.setScalar(sc); bomb.position.y = 6.4 + yy;
+    const wind = e_out(k); A.position.z += wind * 5.5 - (s.since < 0.14 ? Math.sin(s.since / 0.14 * 3.14) * 10 : 0); A.position.y += -wind * 2.2 + (s.since < 0.14 ? Math.sin(s.since / 0.14 * 3.14) * 3 : 0); A.position.x += wind * 1.6;
+    A.rotation.x += wind * 0.55 - (s.since < 0.14 ? Math.sin(s.since / 0.14 * 3.14) * 0.9 : 0);
+    const burn = Math.floor(clamp(1 - k * 0.8, 0.15, 1) * 9); fuseSeg.forEach((m, i) => m.visible = i < burn);
+    const tip = fuseSeg[Math.max(0, burn - 1)].position; spark.position.copy(tip); spark2.position.copy(tip);
+    const fl = 0.8 + Math.sin(s.t * 30) * 0.2 + Math.random() * 0.15; spark.scale.setScalar((3 + k * 6) * fl); spark2.scale.setScalar((1.6 + k * 3) * fl);
+    if (k > 0.75) { bomb.position.x = (Math.random() - 0.5) * 0.35 * (k - 0.7) * 4; bomb.position.y += (Math.random() - 0.5) * 0.35 * (k - 0.7) * 4; }
+    bomb.scale.multiplyScalar(1 + k * 0.08);
+  };
+};
+// ---- Frost: crystal staff + a swirl of ice gathering in the free hand ----
+FPB.frost = (root, b, C) => {
+  const A = grp(); root.add(A); A.userData.bp = [9.5, -8.2, -21]; A.userData.br = [0.25, 0.12, -0.05];
+  A.add(fpHand(C, 1, { skin: C.skin }));
+  A.add(Fk.cyl('#cfe9f7', 1.4, 36, 0, 0, -14), Fk.tor(C.accent, 1.9, 0, 0, -3), Fk.tor(C.accent, 1.9, 0, 0, -28));
+  const crys = grp(); crys.position.set(0, 0, -34); A.add(crys);
+  [[0, 0, 0, 4.2, 1.7], [1.6, 0.8, 1.2, 2.8, 1.1], [-1.6, -0.7, 0.8, 3, 1.1], [0.4, -1.6, -1.2, 2.2, 0.9], [-0.5, 1.7, -1, 2.4, 0.9]].forEach((c, i) => { const m = new THREE.Mesh(GEO.oct, new THREE.MeshToonMaterial({ color: i ? '#8fe0ff' : '#c8f4ff', gradientMap: GRAD3 })); m.scale.set(c[4], c[3], c[4]); m.position.set(c[0], c[1], c[2]); m.rotation.set(Math.PI / 2 + (i - 2) * 0.25, 0, i * 0.4); const ol = new THREE.Mesh(GEO.oct, outMat()); ol.scale.setScalar(1.08); m.add(ol); crys.add(m); });
+  const cg = Fk.glow('#5ec8ff', 9, 0.55, 0, 0, -34); A.add(cg);
+  const L = grp(); L.position.set(-7.5, -7, -19); root.add(L); const lh = fpHand(C, -1); lh.rotation.set(-0.7, 0, 0.35); L.add(lh);
+  const orb = new THREE.Mesh(GEO.sph, glassMat('#9fe8ff', 0.55)); orb.position.set(0, 4.8, -3); L.add(orb);
+  const core = new THREE.Mesh(GEO.oct, glowMat('#e6faff')); core.position.copy(orb.position); L.add(core);
+  const sh = []; for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(GEO.oct, glowMat('#c8f4ff')); m.scale.set(0.5, 1.1, 0.5); L.add(m); sh.push(m); }
+  const og = Fk.glow('#7fe0ff', 8, 0.5, 0, 4.8, -3); L.add(og);
+  return s => {
+    const r = 1.2 + s.chg * 3.8; orb.scale.setScalar(r); core.scale.setScalar(r * 0.45); core.rotation.set(s.t * 2, s.t * 1.6, 0); og.scale.setScalar(6 + s.chg * 10); og.material.opacity = 0.3 + s.chg * 0.6;
+    sh.forEach((m, i) => { const a = s.t * (1.8 + s.chg * 4) + i / 5 * TAU2, rr = r + 1.4; m.position.set(Math.cos(a) * rr, 4.8 + Math.sin(a * 0.8) * 1.3, -3 + Math.sin(a) * rr); m.rotation.set(a, a * 0.5, 0); m.visible = s.chg > 0.05 || i < 2; });
+    cg.material.opacity = 0.4 + s.chg * 0.5; cg.scale.setScalar(8 + s.chg * 6); crys.rotation.z = Math.sin(s.t * 1.2) * 0.06;
+    L.position.set(-7.5, -7 + Math.sin(s.t * 1.7) * 0.3 + s.chg * 0.8, -19 - s.chg * 1.5);
+  };
+};
+// ---- Melody: mic + conducting hand; sound rings build as you hold ----
+FPB.melody = (root, b, C) => {
+  const A = grp(); root.add(A); A.userData.bp = [7.5, -6.7, -22]; A.userData.sc = 1.2; A.userData.br = [-0.35, 0.28, 0.16];
+  A.add(fpHand(C, 1));
+  A.add(Fk.cyl(C.body, 1.7, 14, 0, 0.4, -5), Fk.cyl(C.accent, 2.0, 2.8, 0, 0.4, -4), Fk.cyl('#3a3a48', 1.6, 3, 0, 0.4, -12.5));
+  const head = Fk.sph('#d9dde8', 3.9, 0, 0.4, -16.5); A.add(head);
+  const mesh = Fk.tor('#7a7f94', 3.9, 0, 0.4, -16.5); mesh.rotation.x = Math.PI / 2; A.add(mesh);
+  const mg = Fk.glow(C.accent, 9, 0.35, 0, 0.4, -16.5); A.add(mg);
+  const rings = []; for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(1, 0.08, 6, 32), new THREE.MeshBasicMaterial({ color: i % 2 ? C.accent : '#ffffff', transparent: true, opacity: 0, depthWrite: false })); A.add(r); rings.push(r); }
+  const L = grp(); root.add(L); const lh = fpHand(C, -1); lh.rotation.set(-0.5, 0, 0.1); L.add(lh);
+  const notes = []; for (let i = 0; i < 3; i++) { const n = new THREE.Mesh(GEO.sph, glowMat(i % 2 ? '#7af0ff' : '#ffffff')); n.scale.set(0.8, 0.8, 0.8); L.add(n); notes.push(n); }
+  return s => {
+    mg.material.opacity = 0.25 + s.chg * 0.7; mg.scale.setScalar(8 + s.chg * 8);
+    rings.forEach((r, i) => { const base = (s.t * (0.8 + s.chg * 1.8) + i / 3) % 1, sc = (1.2 + base * (3 + s.chg * 7)) * (0.5 + s.chg * 0.7); r.position.set(0, 0.4, -19 - base * 12); r.scale.set(sc, sc, sc); r.material.opacity = s.chg > 0.02 ? (1 - base) * (0.25 + s.chg * 0.7) : 0; });
+    if (s.since < 0.3) { const u = s.since / 0.3; for (const r of rings) { r.material.opacity = Math.max(r.material.opacity, (1 - u) * 0.8); } }
+    A.position.z += s.chg * 2.5; A.rotation.x -= s.chg * 0.15; A.position.y += s.chg * 0.8;
+    const tt = s.t * (1.6 + s.chg * 4);
+    L.position.set(-10 + Math.sin(tt) * 3.4, -8.5 + Math.sin(tt * 2) * 1.6 + s.chg * 2, -19 - Math.cos(tt) * 1.5); L.rotation.z = Math.sin(tt) * 0.5;
+    notes.forEach((n, i) => { const a = s.t * 2.4 + i * 2.1; n.position.set(Math.cos(a) * 3.2, 4 + Math.sin(a * 1.3) * 1.5 + i, -2 + Math.sin(a) * 3.2); n.scale.setScalar(0.5 + (i % 2) * 0.3); });
+  };
+};
+// ---- Rex: huge dino claw gloves, alternate swipes + combo ----
+FPB.rex = (root, b, C) => {
+  const mk = side => {
+    const A = grp(); root.add(A); const sk = C.body;
+    const hand = fpHand(C, side, { skin: sk, sleeve: C.dark, noCuff: 1, armLen: 1 }); hand.scale.setScalar(1.15); A.add(hand);
+    for (let i = 0; i < 3; i++) { const cl = Fk.cone('#fff6dc', 0.95, 5.4, (i - 1) * 2.7, -0.2, -9.2, { ot: 0.3 }); cl.rotation.set(-Math.PI / 2 - 0.25, 0, 0); A.add(cl); }
+    A.add(Fk.sph(C.accent, 1.0, 0, 3.2, -2.5));
+    return A;
+  };
+  const R1 = mk(1), L1 = mk(-1);
+  return s => {
+    const arm = (A, side, sw, idleX) => {
+      let x = idleX + Math.sin(s.t * 1.7 + side) * 0.3, y = -5.2 + Math.cos(s.t * 2.1 + side) * 0.3, z = -20, ry = -side * 0.4, rz = 0, rx = 0.7;
+      if (sw >= 0 && sw < 1) { const u = sw, e = e_io(u); x = lerp1(idleX + side * 4, -side * 11, e); y = -4.5 + Math.sin(u * 3.14) * 4; z = -19 - Math.sin(u * 3.14) * 7; ry = lerp1(side * 0.8, -side * 0.9, e); rz = lerp1(-side * 0.5, side * 0.7, e); rx = -0.2; }
+      A.position.set(x, y, z); A.rotation.set(rx, ry, rz);
+    };
+    const right = (s.n % 2) === 1, sw = s.since < 0.3 ? s.since / 0.3 : -1;
+    arm(R1, 1, right ? sw : -1, 8.5); arm(L1, -1, right ? -1 : sw, -8.5);
+    if (s.sup < 0.7) { const k = Math.sin(s.sup / 0.7 * 3.14); R1.position.z -= k * 4; L1.position.z -= k * 4; R1.position.x -= k * 3; L1.position.x += k * 3; }
+    if (s.mv) { R1.position.y += Math.abs(Math.sin(s.t * 6)) * 0.6; L1.position.y += Math.abs(Math.cos(s.t * 6)) * 0.6; }
+  };
+};
+// ---- Luna: moon wand + glowing spellbook ----
+FPB.luna = (root, b, C) => {
+  const A = grp(); root.add(A); A.userData.bp = [9.5, -7.7, -21]; A.userData.br = [0.35, 0.16, -0.12];
+  A.add(fpHand(C, 1));
+  A.add(Fk.cyl('#3a2670', 0.95, 26, 0, 0, -10), Fk.cyl(C.accent, 1.2, 4, 0, 0, -3), Fk.tor(C.accent, 1.25, 0, 0, -19));
+  const moon = Fk.tor(C.accent, 2.6, 0, 1.4, -24, { mat: glowMat('#ffd84a') }); moon.geometry = new THREE.TorusGeometry(1, 0.2, 8, 24, 4.3); moon.rotation.set(0, 0, 0.9); A.add(moon);
+  const orbM = glowMat('#caa8ff'), orb = new THREE.Mesh(GEO.sph, orbM); orb.position.set(0, 2.2, -28); A.add(orb); const og = Fk.glow('#b890ff', 9, 0.7, 0, 2.2, -28); A.add(og);
+  const L = grp(); root.add(L); const lh = fpHand(C, -1); lh.rotation.set(-0.7, 0, 0.3); lh.position.set(0, 0, 3); L.add(lh);
+  const book = grp(); book.position.set(0, 2.6, -4); book.rotation.set(-0.45, 0.2, 0); L.add(book);
+  book.add(Fk.box('#5a3aa8', 9, 0.8, 7, 0, -0.5, 0), Fk.box('#fff6d8', 4, 0.5, 6, -2.2, 0, 0, 0, 0, 0.1), Fk.box('#fff6d8', 4, 0.5, 6, 2.2, 0, 0, 0, 0, -0.1), Fk.box(C.accent, 0.5, 0.7, 7.2, 0, 0, 0));
+  const runes = []; for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(GEO.box, glowMat(i % 2 ? '#ffd84a' : '#caa8ff')); r.scale.set(0.9, 0.12, 0.9); book.add(r); runes.push(r); }
+  const bg = Fk.glow('#caa8ff', 9, 0.4, 0, 3, -4); L.add(bg);
+  return s => {
+    const r = 1.1 + s.chg * 2.9 + Math.sin(s.t * 6) * 0.1; orb.scale.setScalar(r); og.scale.setScalar(5 + s.chg * 12); og.position.copy(orb.position); orb.position.y = 2.2 + Math.sin(s.t * 2.2) * 0.4; og.position.y = orb.position.y;
+    moon.rotation.z = 0.9 + Math.sin(s.t * 1.1) * 0.1; A.rotation.x += s.chg * 0.1;
+    L.position.set(-9.5, -9.5 + Math.sin(s.t * 1.5) * 0.35, -17); book.rotation.z = Math.sin(s.t * 1.2) * 0.06;
+    runes.forEach((m, i) => { const a = s.t * (0.9 + s.chg * 2) + i * 1.3; m.position.set(Math.cos(a) * 3.2, 2.5 + Math.sin(a * 1.4) * 0.9 + (i % 2) * 1.3, Math.sin(a) * 2.2); m.rotation.y = a; m.scale.set(0.9 + s.chg * 0.6, 0.12, 0.9 + s.chg * 0.6); });
+    bg.material.opacity = 0.25 + s.chg * 0.6; bg.position.set(L.position.x, L.position.y + 4, L.position.z - 3);
+    if (s.sup < 0.5) { A.position.y += Math.sin(s.sup / 0.5 * 3.14) * 2.4; }
+  };
+};
+// ---- Jet: shoulder rocket launcher with a real warhead + reload ----
+FPB.jet = (root, b, C) => {
+  const A = grp(); root.add(A); A.userData.bp = [8, -5.2, -19]; A.userData.sc = 0.72; A.userData.br = [0.02, 0.1, 0];
+  A.add(fpHand(C, 1));
+  A.add(Fk.cyl(C.body, 4.9, 34, 0, 4.4, -13), Fk.cyl(C.dark, 5.8, 7, 0, 4.4, 5), Fk.tor(C.accent, 5.0, 0, 4.4, -29.5), Fk.tor(C.dark, 5.0, 0, 4.4, -2), Fk.tor(C.dark, 5.0, 0, 4.4, -22));
+  A.add(Fk.box(C.dark, 2.2, 5, 2.8, 0, -1.8, -1), Fk.box(C.dark, 2, 4, 2.6, 0, -1.2, -15));
+  A.add(Fk.box(C.dark, 1.2, 2.4, 4, 0, 9.6, -9), Fk.tor(C.accent, 1.5, 0, 11, -9));
+  const war = grp(); war.position.set(0, 4.4, -22); A.add(war);
+  war.add(Fk.cyl('#d9d9e6', 3.6, 9, 0, 0, -4), Fk.cone('#ff4a2e', 3.6, 6, 0, 0, -11.5), Fk.box(C.accent, 0.8, 7.4, 4, 0, 0, -2), Fk.box(C.accent, 7.4, 0.8, 4, 0, 0, -2));
+  const gauge = []; for (let i = 0; i < 3; i++) { const g = new THREE.Mesh(GEO.box, glowMat('#555566')); g.scale.set(0.6, 1.2, 1.6); g.position.set(5.0, 6.2, -6 - i * 2.2); A.add(g); gauge.push(g); }
+  const L = fpHand(C, -1); L.position.set(-0.3, -2.0, -15); L.rotation.set(0.0, 0, 0.0); A.add(L);
+  const flash = Fk.glow('#ffd23a', 10, 0, 0, 4.4, 7); A.add(flash);
+  return s => {
+    const load = s.ammo < 1 ? 0 : (s.since < 0.9 ? e_out((s.since - 0.15) / 0.65) : 1);
+    war.visible = load > 0.02; war.position.z = -22 + (1 - load) * 12;
+    A.position.z += s.rec * 3; A.rotation.x += s.rec * 0.22;
+    gauge.forEach((g, i) => { const on = s.chg * 3 > i + 0.2; g.material.color.set(on ? (i === 2 ? '#ff4a2e' : '#ffd23a') : '#555566'); });
+    A.position.y += Math.sin(s.t * 20) * 0.05 * s.chg * 3;
+    flash.material.opacity = s.since < 0.12 ? 1 - s.since / 0.12 : 0; flash.scale.setScalar(10 + (s.since < 0.12 ? 8 : 0));
+  };
+};
+
+function fpvInit() {
+  if (FPV.scene) return;
+  FPV.scene = new THREE.Scene(); FPV.cam = new THREE.PerspectiveCamera(38, 1.6, 1, 400);
+  FPV.scene.add(new THREE.HemisphereLight(0xffffff, 0xaab4d8, 1.35)); const d = new THREE.DirectionalLight(0xffffff, 1.9); d.position.set(-0.6, 1.4, 0.9); FPV.scene.add(d, FPV.cam);
+}
+function fpvEnsure(b) {
+  fpvInit();
+  if (FPV.id === b.id && FPV.rig) return;
+  if (FPV.rig) FPV.scene.remove(FPV.rig.wrap);
+  const wrap = grp(); wrap.position.z = -FPD; wrap.scale.setScalar(FPK); FPV.scene.add(wrap); const root = grp(); wrap.add(root);
+  const upd = FPB[b.id] ? FPB[b.id](root, b, b.colors) : () => { };
+  let A = null; root.children.forEach(c => { c.scale.setScalar(FPS * ((c.userData && c.userData.sc) || 1)); if (c.userData && c.userData.bp && !A) A = c; });
+  FPV.rig = { root, wrap, A, upd }; FPV.id = b.id;
+}
+function fpvFrame(me, dt) {
+  const b = BR[me.bId]; fpvEnsure(b); const rig = FPV.rig, f = R.fx[me.id] || {}, t = R.t;
+  const since = t - (f.atk || -9), s = { t, since, rec: Math.max(0, 1 - since / 0.2), chg: FPV.chg, hold: INPUT.firing, pre: (t - FPV.preT) < 0.7 ? FPV.pre : 0, mv: me.moving, ammo: me.ammo, sup: t - (f.sup || -9), n: f.n || 0, hurt: t - (f.hurt || -9), slow: !!me.slow, sc: me.sc };
+  const A = rig.A;
+  // body motion: walk bob, idle breath, hit flinch, jump lift
+  const bobX = me.moving ? Math.sin(t * 6) * 0.55 : Math.sin(t * 1.2) * 0.14, bobY = me.moving ? -Math.abs(Math.sin(t * 6)) * 0.75 : Math.sin(t * 1.6) * 0.22;
+  const fl = s.hurt < 0.25 ? 1 - s.hurt / 0.25 : 0, air = (me.z || 0) > 1 ? 0.8 : 0;
+  rig.root.position.set(bobX, bobY - fl * 1.4 + air, fl * 1.5); rig.root.rotation.set(fl * 0.06, 0, fl * Math.sin(t * 40) * 0.03);
+  if (A) { const bp = A.userData.bp, br = A.userData.br || [0, 0, 0]; A.position.set(bp[0], bp[1], bp[2]); A.rotation.set(br[0] + 0.1, br[1] + 0.42, br[2]); if (b.attack.kind !== 'melee') { A.position.z += s.rec * 2.4 * (b.charge ? 0.6 : 1); A.rotation.x += s.rec * 0.1; } }
+  rig.upd(s);
+  FPV.zoomK = b.id === 'pip' ? e_out(FPV.chg) : 0;
+}
+function fpvRender(ren, mainCam) {
+  if (!FPV.scene || !FPV.rig) return;
+  FPV.cam.fov = 38; FPV.cam.aspect = mainCam.aspect; if (FPV.dbg) { FPV.cam.fov = 40; FPV.cam.position.fromArray(FPV.dbg[0]); FPV.cam.lookAt(...FPV.dbg[1]); } else { FPV.cam.position.set(0, 0, 0); FPV.cam.rotation.set(0, 0, 0); } FPV.cam.updateProjectionMatrix();
+  ren.clearDepth(); ren.render(FPV.scene, FPV.cam);
+}
+// charge tracking (works in both views)
+function fpvTrackCharge(me, dt) {
+  const C = me && me.alive ? BR[me.bId].charge : null;
+  if (C && INPUT.firing && me.ammo >= 1 && !(R.view && R.view.ballHolder === me.id)) FPV.chg = Math.min(1, FPV.chg + dt / C.t);
+  else { if (FPV.chg > 0.02) { FPV.pre = FPV.chg; FPV.preT = R.t; } FPV.chg = 0; }
+  INPUT.chgK = FPV.chg;
+}
+
 // ===================== WORLD HELPERS =====================
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -6236,7 +6671,7 @@ function meleeHit(g, p, ang, range, arc, dmg, opt = {}) {
   for (const tu of g.turrets) if (tu.team !== p.team && Math.hypot(tu.x - p.x, tu.y - p.y) < range + 22) tu.hp -= dmg;
   return n;
 }
-function fireAttack(g, p, a, ang, aimD) {
+function fireAttack(g, p, a, ang, aimD, scaled) {
   if (a.kind === 'melee') {
     meleeHit(g, p, ang, a.range, a.arc, a.dmg);
     ev(g, { t: 'slash', pid: p.id, x: p.x | 0, y: p.y | 0, a: +ang.toFixed(2), arc: a.arc, r: a.range, c: BR[p.bId].colors.accent });
@@ -6248,15 +6683,27 @@ function fireAttack(g, p, a, ang, aimD) {
     return;
   }
   spawnVolley(g, p, a, ang);
-  for (let k = 1; k < (a.burst || 1); k++) p.burstQ.push({ t: g.time + k * a.gap, ang });
+  for (let k = 1; k < (a.burst || 1); k++) p.burstQ.push({ t: g.time + k * a.gap, ang, a });
 }
-function tryAttack(g, p) {
+function chargedAttack(b, k) {
+  const C = b.charge, a = Object.assign({}, b.attack); if (!C) return a;
+  const m = C.lo + (C.hi - C.lo) * k;
+  if (C.fx === 'reach') { a.range = b.attack.range * m; }
+  else if (C.fx === 'size') { a.dmg = b.attack.dmg * m; a.r = b.attack.r * (0.85 + 0.55 * k); }
+  else if (C.fx === 'count') { a.count = (b.attack.count || 1) + Math.round(k * C.extra); }
+  else { a.dmg = b.attack.dmg * m; if (a.r) a.r = b.attack.r * (0.9 + 0.35 * k); if (a.splash) a.splash = b.attack.splash * (0.9 + 0.3 * k); if (b.attack.kind === 'melee') a.arc = Math.min(3.4, b.attack.arc * (0.9 + 0.25 * k)); if (b.attack.bounce !== undefined && k > 0.99) a.bounce = b.attack.bounce + 1; }
+  return a;
+}
+function tryAttack(g, p, k) {
   if (!p.alive || p.stunT > 0 || p.cd > 0 || p.dash) return false;
   const b = BR[p.bId];
   if (g.ball && g.ball.holder === p.id) { kickBall(g, p, 980); p.cd = 0.35; p.fpend = 0; return true; }
   if (p.ammo < 1) return false;
   p.ammo -= 1; p.cd = b.attack.kind === 'melee' ? 0.5 : 0.38; p.lastAtk = g.time; p.invisT = 0; p.fpend = 0; p.protT = 0;
-  fireAttack(g, p, b.attack, p.in.aim, p.in.aimD);
+  let atk = b.attack;
+  if (b.charge) { const kk = k != null ? k : (b.charge.botK != null ? b.charge.botK : 0.5); atk = chargedAttack(b, kk); p.lastK = kk; }
+  if (b.combo && atk.kind === 'melee') { p.combo = (g.time - (p.lastAtk0 || -9) < 1.2) ? (p.combo || 0) + 1 : 1; p.lastAtk0 = g.time; if (p.combo % b.combo === 0) { atk = Object.assign({}, atk, { dmg: atk.dmg * 1.35 }); p.combo = 0; } }
+  fireAttack(g, p, atk, p.in.aim, p.in.aimD, atk);
   ev(g, { t: 'shot', pid: p.id, x: p.x | 0, y: p.y | 0, a: +p.in.aim.toFixed(2), v: b.attack.vis || b.attack.kind });
   return true;
 }
@@ -6419,9 +6866,19 @@ function updatePlayer(g, p, dt) {
   p.vx = (p.x - ox) / dt; p.vy = (p.y - oy) / dt;
   p.moving = p.ctrl === 'remote' ? !!inp.mv : Math.hypot(p.vx, p.vy) > 25;
   if (!p.dash) p.aim = inp.aim;
-  while (p.burstQ.length && p.burstQ[0].t <= g.time) { const q = p.burstQ.shift(); if (p.alive) { spawnVolley(g, p, b.attack, p.aim); ev(g, { t: 'shot', pid: p.id, x: p.x | 0, y: p.y | 0, a: +p.aim.toFixed(2), v: b.attack.vis }); } }
-  if (inp.fseq !== p.fseen) { p.fseen = inp.fseq; p.fpend = 0.3; }
-  if (inp.hold || p.fpend > 0) tryAttack(g, p);
+  while (p.burstQ.length && p.burstQ[0].t <= g.time) { const q = p.burstQ.shift(); if (p.alive) { spawnVolley(g, p, q.a || b.attack, p.aim); ev(g, { t: 'shot', pid: p.id, x: p.x | 0, y: p.y | 0, a: +p.aim.toFixed(2), v: b.attack.vis }); } }
+  const C = b.charge, hasBall = g.ball && g.ball.holder === p.id;
+  if (C && !p.bot && !hasBall) {
+    if (inp.fseq !== p.fseen) { p.fseen = inp.fseq; if (!inp.hold && !p.chgOn) p.pendK = 0; }
+    if (inp.hold && p.alive && p.stunT <= 0 && !p.dash && p.ammo >= 1) { p.chg = Math.min(1, (p.chg || 0) + dt / C.t); p.chgOn = true; }
+    else if (p.chgOn) { p.chgOn = false; p.pendK = p.chg || 0; p.chg = 0; }
+    else p.chg = 0;
+    if (p.pendK != null) { if (!p.alive) p.pendK = null; else if (p.cd <= 0 && p.stunT <= 0 && !p.dash) { const k = p.pendK; p.pendK = null; tryAttack(g, p, k); } else if (p.cd < -0.5) p.pendK = null; }
+  } else {
+    p.chg = 0; p.chgOn = false; p.pendK = null;
+    if (inp.fseq !== p.fseen) { p.fseen = inp.fseq; p.fpend = 0.3; }
+    if (inp.hold || p.fpend > 0) tryAttack(g, p);
+  }
   if (inp.sseq !== p.sseen) { p.sseen = inp.sseq; trySuper(g, p); }
   if (g.gas && p.alive) {
     if (Math.hypot(p.x - g.gas.cx, p.y - g.gas.cy) > g.gas.r) { p.gasAcc += dt; if (p.gasAcc >= 0.5) { p.gasAcc = 0; damage(g, p, 450, null); } }
@@ -6447,7 +6904,7 @@ function updateBullets(g, dt) {
       }
       if (b.ret && b.phase === 1) {
         if (!owner || !owner.alive) dead = true;
-        else { const a = Math.atan2(owner.y - b.y, owner.x - b.x); b.vx = Math.cos(a) * b.speed * 1.1; b.vy = Math.sin(a) * b.speed * 1.1; if (dist(b, owner) < 30) dead = true; }
+        else { const a = Math.atan2(owner.y - b.y, owner.x - b.x); b.vx = Math.cos(a) * b.speed * 1.1; b.vy = Math.sin(a) * b.speed * 1.1; if (dist(b, owner) < 30) { dead = true; if (owner.ammo < 3) owner.ammo = Math.min(3, owner.ammo + 0.4); } }
       }
       const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt;
       if (!dead && pointSolid(g.tiles, nx, ny)) {
@@ -6788,7 +7245,7 @@ function makeSnap(g, events) {
   return {
     t: 's', tm: +g.time.toFixed(2), ti: Math.ceil(g.timer), sc: g.score, cd: g.cd ? [g.cd.team, +g.cd.t.toFixed(1)] : null, rw: g.roundWins, rd: g.round,
     gas: g.gas ? [g.gas.cx | 0, g.gas.cy | 0, g.gas.r | 0] : null, ov: g.over ? g.over.w : null, fr: g.freezeT > 0 ? 1 : 0,
-    p: g.players.map(p => [p.x | 0, p.y | 0, +p.aim.toFixed(2), Math.ceil(p.hp), p.maxHp, +p.ammo.toFixed(2), +p.sc.toFixed(2), pFlags(p), p.gems, p.z | 0, p.tp, p.kills, p.deaths, p.power, +Math.max(0, p.respawnT).toFixed(1), p.place, Math.round(p.dmgDealt)]),
+    p: g.players.map(p => [p.x | 0, p.y | 0, +p.aim.toFixed(2), Math.ceil(p.hp), p.maxHp, +p.ammo.toFixed(2), +p.sc.toFixed(2), pFlags(p), p.gems, p.z | 0, p.tp, p.kills, p.deaths, p.power, +Math.max(0, p.respawnT).toFixed(1), p.place, Math.round(p.dmgDealt), +(p.chg || 0).toFixed(2)]),
     b: g.bullets.map(b => b.lob ? [b.id, VIS_ID[b.vis], 1, b.sx | 0, b.sy | 0, b.tx | 0, b.ty | 0, b.dur, +b.lt.toFixed(3), b.h, b.team] : [b.id, VIS_ID[b.vis], 0, b.x | 0, b.y | 0, b.vx | 0, b.vy | 0]),
     gm: g.gems.map(x => [x.id, x.x | 0, x.y | 0]), cu: g.cubes.map(x => [x.id, x.x | 0, x.y | 0]),
     tu: g.turrets.map(x => [x.id, x.x | 0, x.y | 0, Math.ceil(x.hp), x.maxHp, x.team, +x.aim.toFixed(2)]),
@@ -7281,28 +7738,11 @@ function r3Reset() {
   if (R3.ball) { R3.dyn.remove(R3.ball); R3.ball = null; } if (R3.gas) { R3.dyn.remove(R3.gas); R3.gas = null; }
   R.focus.init = false;
 }
-// ---------------- first-person weapon ----------------
-function ensureFpWeapon(b) {
-  if (R3.fpW && R3.fpB === b.id) return;
-  if (R3.fpW) R3.cam.remove(R3.fpW);
-  const g = grp(), holder = grp(); let ctx;
-  if (GLBM.tmpl[b.id]) {
-    const M = buildBrawlerGLB(b), w = M.weapon; w.parent.remove(w); w.position.set(0, 0, 0); w.rotation.set(0, 0, 0); w.scale.setScalar(GLBM.SCALE * 0.24); holder.add(w); ctx = M.ctx; holder.userData.baseY = Math.PI + 0.08;
-  } else {
-    CTX = { mats: [], outs: [], anims: [], eyes: [], out: null };
-    const w = WEAP3[b.weapon](b.colors), hand = P('sph', b.colors.skin, [6], [0, 0, 0]); holder.add(w, hand); holder.scale.setScalar(0.4); ctx = CTX; CTX = null; holder.userData.baseY = Math.PI / 2;
-  }
-  holder.rotation.y = holder.userData.baseY;
-  g.add(holder); g.position.set(17, -17, -34); g.userData = { ctx, holder, melee: b.attack.kind === 'melee' };
-  g.traverse(o => { if (o.material) o.material.depthTest = false; o.renderOrder = o.userData.isOutline ? 998 : 999; o.castShadow = false; });
-  R3.cam.add(g); R3.fpW = g; R3.fpB = b.id;
-}
-
 // ---------------- camera ----------------
 function r3Camera(view, me, dt, fpOn) {
   const cam = R3.cam; cam.aspect = innerWidth / innerHeight;
   if (fpOn) {
-    cam.fov = 80; const bob = (me.moving ? Math.sin(R.t * 12) * 1.6 : Math.sin(R.t * 2) * 0.4);
+    cam.fov = 80 - (FPV.zoomK || 0) * 30; const bob = (me.moving ? Math.sin(R.t * 12) * 1.6 : Math.sin(R.t * 2) * 0.4);
     cam.position.set(me.x, 54 + bob + (me.z || 0), me.y); cam.rotation.order = 'YXZ'; cam.rotation.set(INPUT.fpPitch, Math.atan2(-Math.cos(INPUT.fpYaw), -Math.sin(INPUT.fpYaw)), 0);
     R.focus.x = me.x; R.focus.z = me.y; R.focus.init = true;
   } else {
@@ -7338,14 +7778,10 @@ function drawGame(view, dt) {
   if (R.tilesDirty) { r3BuildTiles(view); R.tilesDirty = false; }
   updateParts(dt); R.shake *= Math.exp(-9 * dt); R.vignette *= Math.exp(-3 * dt);
   const fpOn = !!(R.fp && me && me.alive);
-  if (fpOn) { ensureFpWeapon(BR[me.bId]); }
-  if (R3.fpW) {
-    R3.fpW.visible = fpOn;
-    if (fpOn) { const f = R.fx[me.id] || {}, rec = Math.max(0, 1 - (R.t - (f.atk || -9)) / 0.18), mv = me.moving ? Math.sin(R.t * 12) * 1.2 : Math.sin(R.t * 2) * 0.4; R3.fpW.position.set(15, -13 + mv * 0.6 + (R3.fpW.userData.melee ? 0 : -rec * 0.5), -30 + (R3.fpW.userData.melee ? 0 : rec * 7));
-      R3.fpW.userData.holder.rotation.y = R3.fpW.userData.holder.userData.baseY + (R3.fpW.userData.melee ? (rec > 0 ? 1.0 - (1 - rec) * 1.8 : 0.2) : 0); R3.fpW.userData.holder.rotation.z = rec * 0.15; for (const fn of R3.fpW.userData.ctx.anims) fn(R.t, {}); }
-  }
+  fpvTrackCharge(me && me.alive ? me : null, dt);
+  if (fpOn) fpvFrame(me, dt);
   r3Camera(view, me, dt, fpOn); r3Update(view, dt, me, fpOn); updateAmbient(dt);
-  R3.ren.render(R3.scene, R3.cam);
+  R3.ren.autoClear = false; R3.ren.clear(); R3.ren.render(R3.scene, R3.cam); if (fpOn) fpvRender(R3.ren, R3.cam);
   // ---- 2D overlay ----
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, R.W, R.H);
   if (me && me.alive && NET.mode && INPUT.active) drawAim(c, me, view, fpOn);
@@ -7356,6 +7792,12 @@ function drawGame(view, dt) {
   if (me && me.alive && (me.hp / me.maxHp < 0.3 || R.vignette > 0.05)) {
     const k = Math.max(R.vignette * 0.6, me.hp / me.maxHp < 0.3 ? 0.35 + Math.sin(R.t * 6) * 0.12 : 0);
     const g = c.createRadialGradient(R.W / 2, R.H / 2, R.H * 0.35, R.W / 2, R.H / 2, R.H * 0.85); g.addColorStop(0, 'rgba(255,0,40,0)'); g.addColorStop(1, `rgba(255,0,40,${k})`); c.fillStyle = g; c.fillRect(0, 0, R.W, R.H);
+  }
+  if (fpOn && me && me.alive) {
+    const k = INPUT.chgK || 0, Cc = BR[me.bId].charge, cx = R.W / 2, cy = R.H / 2;
+    if (Cc && k > 0.01) { c.save(); c.lineCap = 'round'; c.lineWidth = 6 * R.dpr; c.strokeStyle = 'rgba(10,6,30,.5)'; c.beginPath(); c.arc(cx, cy, 34 * R.dpr, 0, TAU); c.stroke(); c.strokeStyle = k >= 0.99 ? '#ffffff' : BR[me.bId].colors.accent; c.shadowColor = c.strokeStyle; c.shadowBlur = k >= 0.99 ? 14 * R.dpr : 0; c.beginPath(); c.arc(cx, cy, 34 * R.dpr, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.stroke(); c.restore(); }
+    if (FPV.zoomK > 0.04) { const g = c.createRadialGradient(cx, cy, R.H * 0.18, cx, cy, R.H * 0.78); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(8,6,20,${0.7 * FPV.zoomK})`); c.fillStyle = g; c.fillRect(0, 0, R.W, R.H); c.strokeStyle = `rgba(255,255,255,${0.5 * FPV.zoomK})`; c.lineWidth = 1.5 * R.dpr; c.beginPath(); c.moveTo(cx - 70 * R.dpr, cy); c.lineTo(cx - 14 * R.dpr, cy); c.moveTo(cx + 14 * R.dpr, cy); c.lineTo(cx + 70 * R.dpr, cy); c.moveTo(cx, cy + 14 * R.dpr); c.lineTo(cx, cy + 70 * R.dpr); c.stroke(); }
+    if (me.slow) { const g = c.createRadialGradient(cx, cy, R.H * 0.4, cx, cy, R.H * 0.9); g.addColorStop(0, 'rgba(160,230,255,0)'); g.addColorStop(1, 'rgba(160,230,255,.5)'); c.fillStyle = g; c.fillRect(0, 0, R.W, R.H); }
   }
   const ch = document.getElementById('crosshair'); if (ch && hudCache.fp !== fpOn) { hudCache.fp = fpOn; ch.style.display = fpOn ? 'block' : 'none'; }
 }
@@ -7374,13 +7816,21 @@ function drawOverhead(c, p, me, view) {
   bar(c, x, y, bw, bh, p.hp / p.maxHp, col);
   c.font = `${fs0 * 0.85}px 'Lilita One', Impact, sans-serif`; c.lineWidth = 3 * R.dpr * 0.8; c.strokeText(p.hp, x, y + bh + fs0 * 0.85); c.fillStyle = '#fff'; c.fillText(p.hp, x, y + bh + fs0 * 0.85);
   if (isMe) for (let i = 0; i < 3; i++) { const k = clamp(p.ammo - i, 0, 1), bx = x - bw / 2 + i * (bw / 3), ww = bw / 3 - 3; rr(c, bx - 1, y + bh + fs0 * 1.15, ww + 2, bh * 0.8 + 2, 3); c.fillStyle = OUT; c.fill(); if (k > 0) { rr(c, bx, y + bh + fs0 * 1.15 + 1, ww * k, bh * 0.8, 2); c.fillStyle = k >= 1 ? '#ff9a2e' : '#a8642a'; c.fill(); } }
+  if (isMe && (INPUT.chgK || 0) > 0.01 && BR[p.bId].charge) { const k = INPUT.chgK, by = y + bh + fs0 * 1.15 + bh * 0.8 + 7 * R.dpr; rr(c, x - bw / 2 - 1, by, bw + 2, bh * 0.7 + 2, 3); c.fillStyle = OUT; c.fill(); rr(c, x - bw / 2, by + 1, Math.max(2, bw * k), bh * 0.7, 2); c.fillStyle = k >= 0.99 ? '#ffffff' : BR[p.bId].colors.accent; c.fill(); }
   if (p.gems > 0) { c.font = `${fs0 * 1.2}px 'Lilita One',sans-serif`; c.lineWidth = 4 * R.dpr * 0.8; c.strokeText('💎' + p.gems, x, y - fs0 * 1.5); c.fillStyle = '#efd0ff'; c.fillText('💎' + p.gems, x, y - fs0 * 1.5); }
   if (p.power > 0) { c.font = `${fs0}px 'Lilita One',sans-serif`; c.lineWidth = 4 * R.dpr * 0.8; c.strokeText('⚡' + p.power, x + bw / 2 + fs0 * 1.6, y + bh); c.fillStyle = '#5dff8a'; c.fillText('⚡' + p.power, x + bw / 2 + fs0 * 1.6, y + bh); }
 }
 function drawAim(c, me, view, fpOn) {
   const b = BR[me.bId], useSuper = INPUT.superAim && me.sc >= 1, a = INPUT.aim, x = me.x, y = me.y, A = b.attack, S = b.super;
   c.save(); c.globalAlpha = INPUT.firing || useSuper ? 0.34 : 0.15; c.fillStyle = useSuper ? '#ffde4a' : '#fff'; c.strokeStyle = useSuper ? '#ffde4a' : '#fff'; c.lineWidth = 3 * R.dpr * 0.7;
-  const lob = (r, range) => { const d = clamp(INPUT.aimD, 50, range), tx = x + Math.cos(a) * d, ty = y + Math.sin(a) * d; gpath(c, circPts(tx, ty, r), 1.2); c.closePath(); c.fill(); c.globalAlpha *= 2; c.stroke(); c.setLineDash([10, 10]); gpath(c, [[x, y], [tx, ty]], 1.2); c.stroke(); };
+  const lob = (r, range) => {
+    const d = clamp(INPUT.aimD, 50, range), tx = x + Math.cos(a) * d, ty = y + Math.sin(a) * d, far = INPUT.aimD > range + 12;
+    if (far) { c.fillStyle = c.strokeStyle = '#ff7a6a'; }
+    gpath(c, circPts(tx, ty, r), 1.2); c.closePath(); c.fill(); c.globalAlpha *= 2; c.stroke(); c.setLineDash([9, 8]); c.lineWidth = 3.4 * R.dpr * (fpOn ? 1 : 0.7);
+    c.beginPath(); let st = false; const z0 = 40 + (me.z || 0);
+    for (let i = 0; i <= 24; i++) { const u = i / 24, X = x + (tx - x) * u, Y = y + (ty - y) * u, Hh = z0 * (1 - u) + 4 * 105 * u * (1 - u), q = proj(X, Hh, Y); if (!q) continue; if (!st) { c.moveTo(q.x, q.y); st = true; } else c.lineTo(q.x, q.y); }
+    c.stroke(); c.setLineDash([]); c.globalAlpha = 0.95; const e = proj(tx, 2, ty); if (e) { c.beginPath(); c.arc(e.x, e.y, 5 * R.dpr, 0, TAU); c.fill(); }
+  };
   const sector = (r, a0, a1) => { const pts = [[x, y]].concat(arcPts(x, y, r, a0, a1, 14)); gpath(c, pts, 1.2); c.closePath(); c.fill(); };
   const rect = (len, w) => { const nx = -Math.sin(a) * w / 2, ny = Math.cos(a) * w / 2, ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len; gpath(c, [[x + nx, y + ny], [ex + nx, ey + ny], [ex - nx, ey - ny], [x - nx, y - ny]], 1.2); c.closePath(); c.fill(); };
   if (useSuper) {
@@ -7388,7 +7838,7 @@ function drawAim(c, me, view, fpOn) {
     if (['firering', 'harvest', 'shield', 'encore'].includes(k)) { gpath(c, circPts(x, y, S.r), 1.2); c.closePath(); c.fill(); }
     else if (['meteor', 'megabomb', 'bramble', 'blizzard', 'barrage', 'leap', 'familiar'].includes(k)) lob(S.r || 60, S.range);
     else rect(S.range || S.dist, 44);
-  } else if (A.kind === 'lob') lob(A.r, A.range);
+  } else if (A.kind === 'lob') { const Cc = b.charge; lob(A.r, Cc && Cc.fx === 'reach' ? A.range * (Cc.lo + (Cc.hi - Cc.lo) * (INPUT.chgK || 0)) : A.range); }
   else if (!fpOn) {
     if (A.kind === 'melee') sector(A.range + 12, a - A.arc / 2, a + A.arc / 2);
     else if ((A.count || 1) > 1 && A.spread) sector(A.range, a - A.spread / 2 - 0.05, a + A.spread / 2 + 0.05);
@@ -7487,7 +7937,7 @@ function handleEvent(e) {
     case 'jump': if (onScreen(e.x, e.y)) { burst(e.x, e.y, e.pad ? 16 : 7, e.pad ? ['#35f0ff', '#ffffff'] : 'rgba(255,255,255,.8)', e.pad ? 220 : 90, e.pad ? 5 : 4, 0.4); SFX.play(e.pad ? 'dash' : 'click', e.pad ? 0.6 : 0.35); } break;
     case 'land': if (onScreen(e.x, e.y)) burst(e.x, e.y, 6, 'rgba(255,255,255,.7)', 80, 4, 0.35); break;
     case 'shot': {
-      if (e.pid != null) (R.fx[e.pid] || (R.fx[e.pid] = {})).atk = R.t;
+      if (e.pid != null) { const f = (R.fx[e.pid] || (R.fx[e.pid] = {})); f.atk = R.t; f.n = (f.n || 0) + 1; }
       const ax = Math.cos(e.a), ay = Math.sin(e.a);
       const col = e.v === 'flame' ? ['#ffb020', '#ff5a3c'] : e.v === 'bolt' ? '#ffe84a' : e.v === 'ice' ? '#bff0ff' : e.v === 'orb' ? '#c9a5ff' : e.v === 'wave' ? '#ff5fb8' : '#fff6c0';
       if (e.v !== 'melee') { part({ x: e.x + ax * 34, y: e.y + ay * 34 - 6, kind: 'flash', size: 14, col: '#fff7d0', life: 0.08 }); burst(e.x + ax * 34, e.y + ay * 34 - 6, 4, col, 160, 4, 0.25, 'spark'); }
@@ -7495,7 +7945,7 @@ function handleEvent(e) {
       break;
     }
     case 'slash': {
-      (R.fx[e.pid] || (R.fx[e.pid] = {})).atk = R.t;
+      { const f = (R.fx[e.pid] || (R.fx[e.pid] = {})); f.atk = R.t; f.n = (f.n || 0) + 1; }
       part({ x: e.x, y: e.y - 8, kind: 'slash', ang: e.a, arc: e.arc, r: e.r, col: e.c, life: 0.22 });
       if (onScreen(e.x, e.y)) SFX.play('melee', e.pid === me ? 1 : 0.5);
       break;
@@ -7532,6 +7982,7 @@ function handleEvent(e) {
       break;
     }
     case 'super': {
+      (R.fx[e.pid] || (R.fx[e.pid] = {})).sup = R.t;
       const v = pv(e.pid); const col = v ? BR[v.bId].colors.accent : '#ffde4a';
       part({ x: e.x, y: e.y, kind: 'ring', r0: 10, r1: 80, size: 8, col, life: 0.35 });
       if (e.pid === me || onScreen(e.x, e.y)) SFX.play('super', e.pid === me ? 1 : 0.5);
@@ -7802,7 +8253,7 @@ const CL = {
       if (!p.init || Math.hypot(p.x - a[0], p.y - a[1]) > 260) { p.x = a[0]; p.y = a[1]; p.init = true; }
       p.aim = a[2]; p.hp = a[3]; p.maxHp = a[4]; p.ammo = a[5]; p.sc = a[6]; const f = a[7];
       p.alive = !!(f & 1); p.invis = !!(f & 2); p.shield = !!(f & 4); p.stun = !!(f & 8); p.slow = !!(f & 16); p.speed = !!(f & 32); p.moving = !!(f & 64); p.prot = !!(f & 128);
-      p.gems = a[8]; p.z = a[9]; p.tpN = a[10]; p.kills = a[11]; p.deaths = a[12]; p.power = a[13]; p.respawnT = a[14]; p.place = a[15]; p.dmg = a[16];
+      p.gems = a[8]; p.z = a[9]; p.tpN = a[10]; p.kills = a[11]; p.deaths = a[12]; p.power = a[13]; p.respawnT = a[14]; p.place = a[15]; p.dmg = a[16]; p.chg = a[17] || 0;
     });
     const mine = v.players[this.myIdx];
     if (mine && mine.tpN !== this.me.tp) { this.me.tp = mine.tpN; this.me.x = mine.tx; this.me.y = mine.ty; this.me.dash = null; this.me.kbx = this.me.kby = 0; this.me.z = heightAt(this.tiles, mine.tx, mine.ty); this.me.vz = 0; this.me.air = false; }
@@ -7874,7 +8325,7 @@ function hostView(g) {
     players: g.players.map(p => ({
       id: p.id, name: p.name, bId: p.bId, team: p.team, x: p.x, y: p.y, z: p.z, aim: p.aim, hp: Math.ceil(p.hp), maxHp: p.maxHp, ammo: p.ammo, sc: p.sc, alive: p.alive,
       invis: p.invisT > 0, shield: p.shieldT > 0, stun: p.stunT > 0, slow: p.slowT > 0, speed: p.speedT > 0, prot: p.protT > 0, moving: p.moving, gems: p.gems, power: p.power,
-      kills: p.kills, deaths: p.deaths, respawnT: p.respawnT, place: p.place, dmg: Math.round(p.dmgDealt),
+      kills: p.kills, deaths: p.deaths, respawnT: p.respawnT, place: p.place, dmg: Math.round(p.dmgDealt), chg: p.chg || 0,
     })),
     bullets: g.bullets.map(b => b.lob ? { vis: b.vis, lob: true, x: b.x, y: b.y, z: b.z, ang: Math.atan2(b.ty - b.sy, b.tx - b.sx), tx: b.tx, ty: b.ty, team: b.team }
       : { vis: b.vis, x: b.x, y: b.y, z: 0, ang: Math.atan2(b.vy, b.vx), lf: b.l0 ? b.life / b.l0 : 1 }),
@@ -7963,7 +8414,7 @@ function refreshBrawlers() {
   document.querySelectorAll('.bcard').forEach(c => c.classList.toggle('sel', c.dataset.id === b.id));
   $('bd-name').textContent = b.name; $('bd-title').textContent = b.title; $('bd-role').textContent = b.role;
   const r = $('bd-rarity'); r.textContent = b.rarity.toUpperCase(); r.style.background = RARITY[b.rarity];
-  $('bd-atk-name').textContent = b.attackName; $('bd-atk-desc').textContent = b.attackDesc;
+  $('bd-atk-name').textContent = b.attackName; $('bd-atk-desc').textContent = b.attackDesc + (b.charge ? (b.charge.fx === 'reach' ? ' Hold to charge for extra range.' : b.charge.fx === 'count' ? ' Hold to charge for more thorns.' : b.charge.fx === 'size' ? ' Hold to charge for a bigger, stronger shot.' : ' Hold to charge for a stronger shot.') : b.combo ? ' Every third swipe hits harder.' : '');
   $('bd-sup-name').textContent = b.superName; $('bd-sup-desc').textContent = b.superDesc;
   const A = b.attack, dmg = Math.round(A.dmg * (A.count || 1) * (A.burst || 1));
   const stats = [
