@@ -11,7 +11,8 @@ import { Build, PIECES, BMAT, COST } from './build.js';
 import { Fighter, BotBrain } from './entities.js';
 import { SKINS, RARITY, RARITY_ORDER, buildCharacter, animateChar } from './character.js';
 import { WEAPONS, AMMO, CONSUMABLES, weaponStats, weaponModel, itemModel, itemName, rollLoot, rollWeapon, rollAmmo, rollConsumable } from './weapons.js';
-import { raycastStatic, rayFighter, groundAt, trees as treeHash, boxes } from './physics.js';
+import { raycastStatic, rayFighter, groundAt, trees as treeHash, boxes, removeBox } from './physics.js';
+import { hideRec } from './geo.js';
 import { POIS, heightAt, MAP_R, poiById } from './terrain.js';
 import { Input, pretty } from './input.js';
 import { UI } from './ui.js';
@@ -188,16 +189,21 @@ export class Game {
     const nb = opts.bots ?? S.bots, pool = [...NAMES].sort(() => Math.random() - 0.5);
     for (let i = 0; i < nb; i++) { const b = new Fighter(this, pool[i % pool.length] + (i >= pool.length ? i : ''), pick(skins), false); b.brain = new BotBrain(b, this); this.fighters.push(b); }
     // loot
-    for (const s of this.world.lootSpawns) { if (Math.random() < 0.75) this.spawnItem(rollLoot(s.tier), s.x, s.y, s.z); }
+    for (const s of this.world.lootSpawns) {
+      if (Math.random() > 0.3) continue; const y = this.freeSpot(s.x, s.y, s.z); if (y === null) continue;
+      this.spawnItem(rollLoot(s.tier), s.x, y, s.z);
+    }
     for (const s of this.world.chestSpawns) this.chests.push(new Chest(this, s));
     // bus path
-    const a0 = Math.random() * Math.PI * 2, off = rr(-180, 180), bus = this.bus, d = new V3(Math.cos(a0), 0, Math.sin(a0)), perp = new V3(-d.z, 0, d.x);
-    bus.dir.copy(d); bus.a.copy(d).multiplyScalar(-760).addScaledVector(perp, off); bus.b.copy(d).multiplyScalar(760).addScaledVector(perp, off); bus.a.y = bus.b.y = 340; bus.len = 1520; bus.dist = 0; bus.active = true; bus.mesh.visible = true; bus.pos.copy(bus.a);
+    const bus = this.bus, a0 = Math.random() * Math.PI * 2, a1 = a0 + Math.PI + rr(-0.75, 0.75), R = 800;
+    bus.a.set(Math.cos(a0) * R, 340, Math.sin(a0) * R); bus.b.set(Math.cos(a1) * R, 340, Math.sin(a1) * R);
+    const d = bus.b.clone().sub(bus.a); d.y = 0; bus.len = d.length(); d.normalize(); const perp = new V3(-d.z, 0, d.x);
+    bus.dir.copy(d); bus.dist = 0; bus.active = true; bus.mesh.visible = true; bus.pos.copy(bus.a);
     const busYaw = Math.atan2(d.x, d.z); bus.mesh.rotation.y = busYaw;
     for (const f of this.fighters) {
       f.resetStats(); f.state = 'bus'; f.pos.copy(bus.pos);
       if (f.brain) {
-        const poi = pick([...POIS, ...POIS.filter((p) => p.tier >= 3), poiById('neon')]); const tx = poi.x + rr(-30, 30), tz = poi.z + rr(-30, 30);
+        const poi = pick(POIS), tx = poi.x + rr(-35, 35), tz = poi.z + rr(-35, 35);
         f.brain.dropTarget = { x: tx, z: tz };
         const rel = new V3(tx - bus.a.x, 0, tz - bus.a.z), s0 = rel.dot(d), perpD = Math.abs(rel.dot(perp)), D = rr(150, 420);
         f.brain.jumpAt = clamp(s0 - Math.sqrt(Math.max(0, D * D - perpD * perpD)) + rr(-30, 30), 80, bus.len - 120);
@@ -438,7 +444,7 @@ export class Game {
         let dmg = st.dmg * (h.head ? (st.id === 'sniper' ? 2.5 : 1.9) : 1); const fall = st.pellets > 1 ? Math.pow(Math.max(0.1, 1 - h.t / st.range), 1.3) : clamp(1.12 - h.t / (st.range * 1.1), 0.5, 1); dmg *= fall;
         h.f.damage(Math.round(dmg), f, h.head, wname); this.fx.impact(end, h.n, 'player');
       } else if (h.kind) {
-        if (h.kind === 'box' && h.obj && h.obj.owner && h.obj.owner.mesh) this.build.damage(h.obj.owner, st.dmg * st.pellets * 0.7 / Math.max(1, st.pellets) , f);
+        if (h.kind === 'box' && h.obj && h.obj.owner && h.obj.owner.isStatic) this.damageStatic(h.obj.owner, st.dmg * 0.6, f); else if (h.kind === 'box' && h.obj && h.obj.owner && h.obj.owner.mesh) this.build.damage(h.obj.owner, st.dmg * st.pellets * 0.7 / Math.max(1, st.pellets) , f);
         if (i < 3 || st.pellets === 1) this.fx.impact(end, h.n, h.kind);
       }
     }
@@ -454,6 +460,7 @@ export class Game {
   }
   explode(at, owner, dmg, radius) {
     this.fx.explosion(at, radius); this.build.explodeAt(at.x, at.y, at.z, radius, dmg, owner);
+    boxes.query(at.x - radius, at.z - radius, at.x + radius, at.z + radius, (b) => { const o = b.owner; if (o && o.isStatic && !o.dead && Math.hypot(o.x - at.x, o.y - at.y, o.z - at.z) < radius) this.damageStatic(o, dmg * 1.5, null); });
     for (const f of this.fighters) {
       if (!f.alive || f.state === 'bus') continue; const d = Math.hypot(f.pos.x - at.x, f.pos.y + 1 - at.y, f.pos.z - at.z); if (d > radius) continue;
       const a = Math.round(dmg * (1 - (d / radius) * 0.75) * (f === owner ? 0.5 : 1)); f.damage(a, owner, false, 'Rocket Launcher');
@@ -474,9 +481,17 @@ export class Game {
       f.mats[mat] = Math.min(999, f.mats[mat] + n); this.fx.debris(at, rock ? [0.5, 0.5, 0.5] : [0.55, 0.38, 0.2], 7, 3);
       if (isP) { this.ui.toast(`+${n} ${BMAT[mat].name}`, 700); this.fx.shake = Math.max(this.fx.shake, 0.06); }
       if (t.hp <= 0) { this.world.killTree(t); this.fx.debris({ x: t.x, y: t.y0 + 2, z: t.z }, rock ? [0.5, 0.5, 0.5] : [0.3, 0.55, 0.25], 22, 6); this.fx.smoke.emit(t.x, t.y0 + 1, t.z, 0, 1, 0, 1, 1, 3, 0.5, 0.45, 0.35, 0.4, 0, 1); }
+    } else if (h.kind === 'box' && h.obj && h.obj.owner && h.obj.owner.isStatic) {
+      this.damageStatic(h.obj.owner, 55, f, true);
     } else if (h.kind === 'box' && h.obj && h.obj.owner && h.obj.owner.mesh) {
       const pc = h.obj.owner; if (this.build.damage(pc, 70, f)) { f.mats[pc.mat] = Math.min(999, f.mats[pc.mat] + 8); } else if (isP) { f.mats[pc.mat] = Math.min(999, f.mats[pc.mat] + 10); this.ui.toast(`+10 ${BMAT[pc.mat].name}`, 700); }
     }
+  }
+  damageStatic(o, amt, f, harvest = false) {
+    if (!o || o.dead) return; o.hp -= amt; const col = { wood: [0.6, 0.42, 0.25], stone: [0.6, 0.6, 0.62], metal: [0.55, 0.62, 0.7] }[o.mat];
+    this.fx.debris({ x: o.x, y: o.y, z: o.z }, col, harvest ? 5 : 3, 2);
+    if (harvest && f) { const n = 6; f.mats[o.mat] = Math.min(999, f.mats[o.mat] + n); if (f.isPlayer) { this.ui.toast(`+${n} ${BMAT[o.mat].name}`, 600); this.fx.shake = Math.max(this.fx.shake, 0.05); } }
+    if (o.hp <= 0) { o.dead = true; removeBox(o.box); hideRec(o.rec); this.fx.debris({ x: o.x, y: o.y, z: o.z }, col, 20, 5); this.fx.smoke.emit(o.x, o.y, o.z, 0, 1, 0, 1, 1, 3.5, 0.6, 0.6, 0.6, 0.4, 0, 1); if (harvest && f) { f.mats[o.mat] = Math.min(999, f.mats[o.mat] + 14); if (f.isPlayer) this.ui.toast(`+20 ${BMAT[o.mat].name}`, 700); } }
   }
   onDamage(victim, attacker, amount, head) {
     const p = this.player;
@@ -514,6 +529,14 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ loot
+  // returns a y where a standing body fits at (x,z), or null if the spot is buried inside geometry
+  freeSpot(x, y, z) {
+    let ok = true, top = y;
+    boxes.query(x - 0.5, z - 0.5, x + 0.5, z + 0.5, (b) => { if (b.ramp) return; if (x > b.x0 - 0.4 && x < b.x1 + 0.4 && z > b.z0 - 0.4 && z < b.z1 + 0.4 && b.y1 > y + 0.1 && b.y0 < y + 1.8) { if (b.y1 - y < 1.1 && b.y1 - y > 0) top = Math.max(top, b.y1 + 0.05); else ok = false; } });
+    if (!ok) return null; let bad = false;
+    boxes.query(x - 0.5, z - 0.5, x + 0.5, z + 0.5, (b) => { if (b.ramp) return; if (x > b.x0 - 0.4 && x < b.x1 + 0.4 && z > b.z0 - 0.4 && z < b.z1 + 0.4 && b.y1 > top + 0.1 && b.y0 < top + 1.8) bad = true; });
+    return bad ? null : top;
+  }
   spawnItem(item, x, y, z) { const li = { item, x, y, z, taken: false, obj: null, ph: Math.random() * 6.28 }; this.items.push(li); return li; }
   dropItems(f) {
     const drop = (item) => { const a = Math.random() * 6.283, r = rr(0.6, 1.8), x = f.pos.x + Math.cos(a) * r, z = f.pos.z + Math.sin(a) * r; this.spawnItem(item, groundAt(x, z, f.pos.y + 1, 0.3).g + 0.05, x, z); };
@@ -533,21 +556,21 @@ export class Game {
   openChest(c, f) {
     if (c.opened) return; c.open(); const tier = Math.min(3, c.tier + 1);
     const w = rollWeapon(tier), list = [w, rollAmmo(w.id), rollConsumable(tier)]; if (Math.random() < 0.5) list.push(rollWeapon(tier));
-    list.forEach((it, i) => { const a = (i / list.length) * 6.283 + c.rot, x = c.x + Math.sin(a) * 1.4, z = c.z + Math.cos(a) * 1.4; this.spawnItem(it, groundAt(x, z, c.y + 1.5, 0.3).g, x, z).y = Math.max(c.y, groundAt(x, z, c.y + 1.5, 0.3).g); });
+    list.forEach((it, i) => { const a = (i / list.length) * 6.283 + c.rot, x = c.x + Math.sin(a) * 1.5, z = c.z + Math.cos(a) * 1.5; const gy = groundAt(x, z, c.y + 1.5, 0.3).g; this.spawnItem(it, x, Math.max(gy, c.y - 0.05), z); });
     this.fx.ring(c.x, c.y, c.z, 2.5, 0xffd24a, 0.5); for (let i = 0; i < 24; i++) this.fx.add.emit(c.x, c.y + 0.8, c.z, rr(-3, 3), rr(2, 6), rr(-3, 3), rr(0.5, 1), 0.25, 0.05, 4, 3, 0.8, 1, 8, 0.6);
   }
   findLootFor(f, radius, w) {
     let best = null, bs = radius * radius * 1.5;
     const cur = f.inv.filter((x) => x && x.kind === 'weapon' && x.id !== 'pickaxe'), minR = cur.length ? Math.min(...cur.map((x) => RARITY_ORDER.indexOf(x.rarity))) : -1;
     for (const li of this.items) {
-      if (li.taken) continue; const dx = li.x - f.pos.x, dz = li.z - f.pos.z, d = dx * dx + dz * dz; if (d > radius * radius) continue; const it = li.item; let s = d;
+      if (li.taken || (w.bad && w.bad.has(li)) || Math.abs(li.y - f.pos.y) > 4.5) continue; const dx = li.x - f.pos.x, dz = li.z - f.pos.z, d = dx * dx + dz * dz; if (d > radius * radius) continue; const it = li.item; let s = d;
       if (w.needGun) { if (it.kind !== 'weapon') { if (it.kind === 'ammo') continue; s *= 3; } else s *= 0.6; }
       else if (it.kind === 'weapon') { if (cur.length >= 3 && RARITY_ORDER.indexOf(it.rarity) <= minR) continue; if (cur.length >= 3) s *= 1.4; }
       else if (it.kind === 'ammo') { if (!w.ammoLow || !cur.some((x) => WEAPONS[x.id].ammo === it.id)) continue; }
       else if (it.kind === 'consumable') { const c = CONSUMABLES[it.id]; if (!((c.heal && w.hurt) || (c.shield && w.noShield))) continue; }
       if (s < bs) { bs = s; best = { x: li.x, y: li.y, z: li.z, item: li.item }; best.li = li; }
     }
-    for (const c of this.chests) { if (c.opened) continue; const dx = c.x - f.pos.x, dz = c.z - f.pos.z, d = (dx * dx + dz * dz) * (w.needGun ? 0.7 : 0.9); if (d < radius * radius && d < bs) { bs = d; best = { x: c.x, y: c.y, z: c.z, chest: c }; } }
+    for (const c of this.chests) { if (c.opened || (w.bad && w.bad.has(c)) || Math.abs(c.y - f.pos.y) > 4.5) continue; const dx = c.x - f.pos.x, dz = c.z - f.pos.z, d = (dx * dx + dz * dz) * (w.needGun ? 0.7 : 0.9); if (d < radius * radius && d < bs) { bs = d; best = { x: c.x, y: c.y, z: c.z, chest: c }; } }
     if (best && best.li) { best.item = best.li.item; }
     return best;
   }

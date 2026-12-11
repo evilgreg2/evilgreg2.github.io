@@ -85,19 +85,22 @@ h3{font-family:var(--ft);font-weight:400;font-size:26px;letter-spacing:3px;margi
 #killfeed{top:20px;left:20px;width:340px;display:flex;flex-direction:column;gap:5px}
 .kf{padding:6px 12px;background:rgba(0,0,0,.55);border-radius:4px;font-size:15px;font-family:"Segoe UI",sans-serif;transition:opacity .5s;animation:slide .25s}.kf.mine{border-left:3px solid var(--yl);background:rgba(60,40,0,.65)}.kf.out{opacity:0}.kf i{opacity:.7;font-style:normal;margin:0 4px}.kf b{font-weight:700}.kf b.me{color:var(--yl)}
 @keyframes slide{from{transform:translateX(-30px);opacity:0}}
-#vitals{left:28px;bottom:28px;width:320px}
+#vitals{left:24px;bottom:28px;width:270px}
 .vbar{position:relative;height:26px;background:rgba(0,0,0,.6);border-radius:3px;overflow:hidden;margin-top:5px;transform:skewX(-8deg)}
 .vbar>div{height:100%;transition:width .2s}.vbar span{position:absolute;right:10px;top:0;line-height:26px;font-size:17px;transform:skewX(8deg)}
 #hpFill{background:linear-gradient(90deg,#27d65a,#8bff6a)}#hpFill.low{background:linear-gradient(90deg,#e0302a,#ff7a50);animation:pulse 0.7s infinite}
 #shFill{background:linear-gradient(90deg,#1a8cff,#6fd3ff)}
-#mats{left:28px;bottom:112px;display:flex;gap:6px}
+#mats{left:24px;bottom:112px;display:flex;gap:6px}
 #mats div{padding:5px 12px;background:rgba(0,0,0,.55);border-radius:4px;font-size:16px;border-bottom:3px solid var(--c);opacity:.65}#mats div.sel{opacity:1;background:rgba(0,0,0,.8);box-shadow:0 0 10px var(--c)}
-#hotbar{bottom:24px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
-.slot{position:relative;width:78px;height:78px;background:rgba(10,16,38,.7);border:2px solid rgba(255,255,255,.18);border-bottom:4px solid var(--rc,#4a5a70);border-radius:6px;overflow:hidden}
-.slot.sel{transform:translateY(-8px) scale(1.08);border-color:#fff;box-shadow:0 0 22px var(--rc);background:rgba(25,36,80,.85)}
-.slot img{position:absolute;inset:6px;width:calc(100% - 12px);height:calc(100% - 12px);object-fit:contain;display:none}
-.slot .k{position:absolute;left:5px;top:3px;font-size:13px;opacity:.8}.slot .c{position:absolute;right:6px;bottom:2px;font-size:17px;text-shadow:0 0 4px #000}
-.slot::after{content:"";position:absolute;inset:0;background:linear-gradient(160deg,var(--rc,transparent),transparent 55%);opacity:.28}
+#hotbar{bottom:22px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
+.slot{position:relative;width:88px;height:88px;background:rgba(10,16,38,.72);border:2px solid rgba(255,255,255,.18);border-bottom:5px solid var(--rc,#4a5a70);border-radius:6px;overflow:hidden}
+.slot.sel{transform:translateY(-10px) scale(1.08);border-color:#fff;box-shadow:0 0 26px var(--rc);background:rgba(25,36,80,.9)}
+.slot img{position:absolute;left:6px;right:6px;top:10px;width:calc(100% - 12px);height:54px;object-fit:contain;display:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.7));z-index:2}
+.slot .k{position:absolute;left:6px;top:3px;font-size:13px;opacity:.85;z-index:3}.slot .c{position:absolute;right:6px;top:3px;font-size:18px;text-shadow:0 0 4px #000;z-index:3}
+.slot .nm{position:absolute;left:0;right:0;bottom:0;height:22px;line-height:22px;text-align:center;font-size:12px;letter-spacing:1px;text-transform:uppercase;background:var(--rc);color:#06101e;z-index:3;white-space:nowrap;overflow:hidden}
+.slot.empty .nm{display:none}
+.slot::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 38%,var(--rc,transparent),transparent 70%);opacity:.5;z-index:1}
+.slot.empty::after{opacity:0}
 #ammoBox{right:34px;bottom:122px;text-align:right;display:none}#ammoBox.on{display:block}
 #ammoMag{font-size:70px;line-height:1;text-shadow:0 3px 0 rgba(0,0,0,.6),0 0 20px rgba(0,0,0,.6)}#ammoRes{font-size:28px;opacity:.7;margin-left:6px}
 #ammoName{font-size:15px;letter-spacing:3px;text-transform:uppercase}
@@ -178,7 +181,7 @@ h3{font-family:var(--ft);font-weight:400;font-size:26px;letter-spacing:3px;margi
   <div id="cross"><i></i><b></b></div><div id="hitm"></div><div id="dmgnums"></div>
   <div id="mats"><div id="mt_wood" style="--c:#d9a35a">WOOD <span id="m_wood">0</span></div><div id="mt_stone" style="--c:#a9b0b8">STONE <span id="m_stone">0</span></div><div id="mt_metal" style="--c:#6fb4e8">METAL <span id="m_metal">0</span></div></div>
   <div id="vitals"><div class="vbar"><div id="shFill"></div><span id="shNum">0</span></div><div class="vbar"><div id="hpFill"></div><span id="hpNum">100</span></div></div>
-  <div id="hotbar"><div class="slot" id="slot0"><span class="k"></span><img><span class="c"></span></div><div class="slot" id="slot1"><span class="k"></span><img><span class="c"></span></div><div class="slot" id="slot2"><span class="k"></span><img><span class="c"></span></div><div class="slot" id="slot3"><span class="k"></span><img><span class="c"></span></div><div class="slot" id="slot4"><span class="k"></span><img><span class="c"></span></div><div class="slot" id="slot5"><span class="k"></span><img><span class="c"></span></div></div>
+  <div id="hotbar"><div class="slot" id="slot0"><span class="k"></span><img><span class="c"></span><span class="nm"></span></div><div class="slot" id="slot1"><span class="k"></span><img><span class="c"></span><span class="nm"></span></div><div class="slot" id="slot2"><span class="k"></span><img><span class="c"></span><span class="nm"></span></div><div class="slot" id="slot3"><span class="k"></span><img><span class="c"></span><span class="nm"></span></div><div class="slot" id="slot4"><span class="k"></span><img><span class="c"></span><span class="nm"></span></div><div class="slot" id="slot5"><span class="k"></span><img><span class="c"></span><span class="nm"></span></div></div>
   <div id="ammoBox"><div><span id="ammoMag">0</span><span id="ammoRes">0</span></div><div id="ammoName"></div><div id="reload"><div id="reloadBar"></div></div></div>
   <div id="buildBar"><div class="bp" data-t="wall">WALL<small>Z</small></div><div class="bp" data-t="floor">FLOOR<small>X</small></div><div class="bp" data-t="stairs">STAIRS<small>C</small></div><div class="bp" data-t="roof">ROOF<small>V</small></div></div>
   <div id="useBar"><span id="useName"></span><div class="t"><div id="useFill"></div></div></div>

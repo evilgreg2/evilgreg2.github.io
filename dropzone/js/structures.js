@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Batch, boxGeo, wedgeGeo, gableGeo } from './geo.js';
 import { addBox, addRamp } from './physics.js';
-import { heightAt, POIS, poiById } from './terrain.js';
+import { heightAt, POIS, poiById, slopeAt, roadDist, ROADS } from './terrain.js';
 import { signTexture } from './textures.js';
 import { srand } from './util.js';
 
@@ -17,7 +17,17 @@ export class Builder {
   }
   solid(mat, x0, y0, z0, x1, y1, z1, { ts = 4, collide = true } = {}) {
     if (x1 - x0 < 0.001 || y1 - y0 < 0.001 || z1 - z0 < 0.001) return;
-    this.b.box(mat, x0, y0, z0, x1, y1, z1, ts); if (collide) addBox(x0, y0, z0, x1, y1, z1);
+    const rec = this.b.box(mat, x0, y0, z0, x1, y1, z1, ts);
+    if (collide) {
+      const bx = addBox(x0, y0, z0, x1, y1, z1), thin = Math.min(x1 - x0, y1 - y0, z1 - z0);
+      if (thin <= 0.9 && y0 > -1 && Math.max(x1 - x0, z1 - z0) < 14) { const k = this.matKind(mat); bx.owner = { isStatic: true, rec, box: bx, mat: k, hp: { wood: 110, stone: 220, metal: 360 }[k], x: (x0 + x1) / 2, z: (z0 + z1) / 2, y: (y0 + y1) / 2 }; }
+    }
+  }
+  matKind(mat) {
+    const m = this.m, n = Object.keys(m).find((k) => m[k] === mat) || '';
+    if (/^(stone|brick|concrete|snow)/.test(n)) return 'stone';
+    if (/^(metal|plate|container|c[A-Z]|cranes|silo|dark)/.test(n)) return 'metal';
+    return 'wood';
   }
   deco(mat, x0, y0, z0, x1, y1, z1, ts = 4) { this.solid(mat, x0, y0, z0, x1, y1, z1, { ts, collide: false }); }
   boxC(mat, cx, y0, cz, w, h, d, opts) { this.solid(mat, cx - w / 2, y0, cz - d / 2, cx + w / 2, y0 + h, cz + d / 2, opts); }
@@ -72,6 +82,7 @@ export class Builder {
   // ---------- generic building ----------
   house(o) {
     const { x, z, w, d, floors = 1, wall = this.m.wood, roof = this.m.roof, door = 's', flat = false, floorH = 4, tier = 2, every = 4.4, chests = 1, lampCol = 0xffe2a8, base = this.m.concrete, trimMat = this.m.woodDark, loot = 3, ts = 4, glass = true } = o;
+    (this.w.occ || (this.w.occ = [])).push({ x, z, r: Math.hypot(w, d) / 2 + 2.5 });
     const y0 = o.y0 ?? this.gy(x, z, w, d), x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2, th = 0.35, yb = y0 + 0.3, H = floorH * floors;
     this.solid(base, x0 - 0.25, y0 - 2.4, z0 - 0.25, x1 + 0.25, yb, z1 + 0.25);
     const sides = [
@@ -418,4 +429,127 @@ export function buildPOIs(w) {
     }
     S.finish();
   }
+}
+
+
+// ======================================================================
+// Settlements, infill and roadside props: gives the open map life between the main POIs.
+const free = (w, x, z, rad) => {
+  for (const o of w.occ || []) if (Math.hypot(x - o.x, z - o.z) < o.r + rad) return false;
+  return true;
+};
+const flatEnough = (x, z, rad = 14, tol = 2.6) => {
+  const h = heightAt(x, z); if (h < 2.6 || h > 34) return false;
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, -0.7]]) if (Math.abs(heightAt(x + dx * rad, z + dz * rad) - h) > tol) return false;
+  return true;
+};
+const doorToward = (x, z, tx, tz) => { const dx = tx - x, dz = tz - z; return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'e' : 'w') : (dz > 0 ? 's' : 'n'); };
+
+function car(S, x, z, alongX, color, y0) {
+  const m = S.m, y = y0 ?? heightAt(x, z), L = 4.4, W = 1.9;
+  const bx = alongX ? L : W, bz = alongX ? W : L;
+  S.solid(color, x - bx / 2, y + 0.35, z - bz / 2, x + bx / 2, y + 1.1, z + bz / 2, { ts: 3 });
+  const cx = alongX ? 2.2 : W - 0.1, cz = alongX ? W - 0.1 : 2.2;
+  S.solid(color, x - cx / 2 + (alongX ? -0.2 : 0), y + 1.1, z - cz / 2 + (alongX ? 0 : -0.2), x + cx / 2 + (alongX ? -0.2 : 0), y + 1.75, z + cz / 2 + (alongX ? 0 : -0.2), { ts: 3, collide: false });
+  S.deco(m.glass, x - cx / 2 + (alongX ? -0.15 : 0.05), y + 1.15, z - cz / 2 + (alongX ? 0.05 : -0.15), x + cx / 2 + (alongX ? -0.25 : -0.05), y + 1.7, z + cz / 2 + (alongX ? -0.05 : -0.25), 2);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const wx = x + (alongX ? sx * 1.45 : sz * 0.95), wz = z + (alongX ? sz * 0.95 : sx * 1.45);
+    S.deco(m.dark, wx - (alongX ? 0.45 : 0.18), y, wz - (alongX ? 0.18 : 0.45), wx + (alongX ? 0.45 : 0.18), y + 0.9, wz + (alongX ? 0.18 : 0.45), 2);
+  }
+  S.deco(m.lineY, x + (alongX ? L / 2 - 0.02 : -0.5), y + 0.55, z + (alongX ? -0.6 : L / 2 - 0.02), x + (alongX ? L / 2 + 0.05 : 0.5), y + 0.75, z + (alongX ? 0.6 : L / 2 + 0.05), 1);
+}
+function barrel(S, x, z, y0, mat) { S.cyl(mat || S.m.cRed, x, y0 ?? heightAt(x, z), z, 0.45, 1.0, { seg: 10, ts: 2 }); }
+function well(S, x, z, y) { S.cyl(S.m.stone, x, y, z, 1.3, 0.9, { seg: 14 }); S.deco(S.m.waterGlow, x - 0.9, y + 0.8, z - 0.9, x + 0.9, y + 0.86, z + 0.9, 2); for (const sx of [-1, 1]) S.solid(S.m.woodDark, x + sx * 1.2 - 0.07, y, z - 0.07, x + sx * 1.2 + 0.07, y + 2.3, z + 0.07, { ts: 2, collide: false }); S.deco(S.m.roof, x - 1.5, y + 2.3, z - 0.5, x + 1.5, y + 2.6, z + 0.5, 3); }
+function tent(S, w, x, z, y, col) { const tg = new THREE.ConeGeometry(2.6, 2.6, 4); w.addDeco(col, tg, x, y + 1.3, z, Math.PI / 4); S.solid(S.m.dark, x - 0.9, y, z - 0.9, x + 0.9, y + 1.5, z + 0.9, { ts: 2 }); }
+
+export function buildSettlements(w) {
+  const m = w.mats; w.occ = w.occ || [];
+  const cols = [m.wood, m.woodBlue, m.woodCream, m.woodGreen, m.woodRed, m.woodDark];
+  const carCols = [m.cRed, m.cBlue, m.cOrange, m.cGreen, m.cYellow, m.cWhite];
+  // ---------- pick sites ----------
+  const sites = [], types = ['hamlet', 'hamlet', 'farm', 'gas', 'camp', 'hamlet', 'tower', 'farm', 'camp', 'hamlet', 'gas', 'tower', 'hamlet', 'farm', 'camp', 'hamlet', 'tower', 'hamlet'];
+  for (let tries = 0; sites.length < types.length && tries < 6000; tries++) {
+    const a = srand() * 6.283, d = Math.sqrt(srand()) * 480, x = Math.cos(a) * d, z = Math.sin(a) * d;
+    if (!flatEnough(x, z, 22, 3.2)) continue;
+    let ok = true; for (const p of POIS) if (Math.hypot(x - p.x, z - p.z) < p.flatR + p.fall + 45) ok = false;
+    for (const s of sites) if (Math.hypot(x - s.x, z - s.z) < 150) ok = false;
+    if (ok) sites.push({ x, z, type: types[sites.length] });
+  }
+  for (const st of sites) {
+    const S = new Builder(w), { x, z } = st, Y = heightAt(x, z);
+    if (st.type === 'hamlet') {
+      const alongX = srand() < 0.5, n = 4 + Math.floor(srand() * 3), gap = 17;
+      for (let i = 0; i < n; i++) {
+        const side = i % 2 ? 1 : -1, k = Math.floor(i / 2) - (n / 4), hx = alongX ? x + k * gap : x + side * 13, hz = alongX ? z + side * 13 : z + k * gap;
+        const big = srand() < 0.35, ww = 9 + Math.floor(srand() * 5) + (big ? 3 : 0), dd = 8 + Math.floor(srand() * 4);
+        if (!flatEnough(hx, hz, 8, 3.5)) continue;
+        S.house({ x: hx, z: hz, w: ww, d: dd, floors: big ? 2 : 1, wall: cols[Math.floor(srand() * cols.length)], roof: srand() < 0.5 ? m.roof : m.roofDark, door: doorToward(hx, hz, x, z), tier: big ? 2 : 1, chests: 1, loot: big ? 3 : 2, chestOff: i });
+        if (srand() < 0.6) { const fx = hx + (alongX ? 0 : -side * (ww / 2 + 3)), fz = hz + (alongX ? -side * (dd / 2 + 3) : 0); S.crate(fx, fz, 1.2); if (srand() < 0.5) barrel(S, fx + 1.4, fz + 0.4); }
+      }
+      S.lampPost(x - (alongX ? gap : 0), z - (alongX ? 0 : gap), undefined); S.lampPost(x + (alongX ? gap : 0), z + (alongX ? 0 : gap), undefined);
+      well(S, x, z, heightAt(x, z)); if (srand() < 0.7) car(S, x + (alongX ? 6 : 3), z + (alongX ? 3 : 6), alongX, carCols[Math.floor(srand() * carCols.length)]);
+      S.sign(['MILLBROOK', 'ASHFORD', 'WILLOW CREEK', 'CEDAR POINT', 'HOLLOW END', 'BRIARWOOD', 'MAPLE ROW'][Math.floor(srand() * 7)], x, Y + 7.5, z + (alongX ? 22 : 0), 14, 3.2, 0, { glow: '#ffd78a' });
+    } else if (st.type === 'farm') {
+      S.house({ x: x - 14, z, w: 20, d: 13, floors: 1, wall: m.woodRed, roof: m.roofDark, door: 'e', tier: 2, chests: 2, loot: 3, ridgeZ: false });
+      S.house({ x: x + 12, z: z - 12, w: 10, d: 9, floors: 1, wall: m.woodCream, roof: m.roof, door: 'w', tier: 1, chests: 1, loot: 2 });
+      S.cyl(m.silo, x + 4, Y, z + 14, 2.8, 12, { seg: 18, ts: 4 }); S.cyl(m.roofDark, x + 4, Y + 12, z + 14, 2.9, 0.5, { seg: 18 });
+      S.cyl(m.silo, x - 3, Y, z + 15, 2.3, 9, { seg: 16, ts: 4 });
+      for (let i = 0; i < 6; i++) { const hx = x + 14 + (i % 3) * 3.4, hz = z + 6 + Math.floor(i / 3) * 3.4; S.boxC(m.hay, hx, heightAt(hx, hz), hz, 2.4, 1.6, 1.8, { ts: 2 }); }
+      S.fence(x + 8, z - 30, x + 46, z - 30, m.woodDark); S.fence(x + 46, z - 30, x + 46, z + 4, m.woodDark); S.fence(x + 8, z + 4, x + 46, z + 4, m.woodDark);
+      barrel(S, x - 4, z - 9); barrel(S, x - 3, z - 10); S.crate(x - 22, z + 9, 1.4);
+    } else if (st.type === 'gas') {
+      const alongX = true; const gy = S.gy(x, z, 30, 24);
+      S.house({ x: x - 12, z: z - 6, w: 13, d: 9, floors: 1, wall: m.plate, flat: true, roofMat: m.concrete, door: 's', tier: 2, chests: 2, loot: 3, y0: gy, base: m.concrete });
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) S.solid(m.dark, x + 6 + sx * 7 - 0.25, gy, z + 6 + sz * 5 - 0.25, x + 6 + sx * 7 + 0.25, gy + 5.2, z + 6 + sz * 5 + 0.25, { ts: 2 });
+      S.solid(m.cRed, x + 6 - 8.5, gy + 5.2, z + 6 - 6.5, x + 6 + 8.5, gy + 5.7, z + 6 + 6.5, { ts: 4, collide: false }); S.deco(m.neonCyan, x + 6 - 8.5, gy + 5.0, z + 6 - 6.5, x + 6 + 8.5, gy + 5.2, z + 6 + 6.5, 4); w.lamps.push({ x: x + 6, y: gy + 4.6, z: z + 6, color: 0xbff4ff });
+      for (const px of [-3, 3]) S.boxC(m.cWhite, x + 6 + px, gy, z + 6, 0.9, 1.5, 0.7, { ts: 2 });
+      car(S, x + 6 + 8, z + 14, true, carCols[Math.floor(srand() * 6)], gy); car(S, x - 4, z + 14, true, carCols[Math.floor(srand() * 6)], gy);
+      S.sign('GAS  &  GO', x - 12, gy + 6.6, z + 0.5, 9, 2.4, 0, { glow: '#ff7a7a' }); barrel(S, x - 20, z - 4, gy); S.lampPost(x + 22, z + 2, gy);
+    } else if (st.type === 'camp') {
+      const gy = Y;
+      tent(S, w, x - 6, z - 3, gy, m.fabric); tent(S, w, x + 5, z - 6, gy, m.bannerRed); tent(S, w, x + 2, z + 7, gy, m.fabric);
+      S.torch(x, gy, z); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28; S.boxC(m.woodDark, x + Math.cos(a) * 2.6, gy, z + Math.sin(a) * 2.6, 1.2, 0.5, 0.5, { ts: 2 }); }
+      S.house({ x: x + 16, z: z + 4, w: 9, d: 8, floors: 1, wall: m.woodDark, roof: m.roofDark, door: 'w', tier: 2, chests: 1, loot: 2 }); S.chest(x - 2, gy, z + 11, 0, 2);
+      for (let i = 0; i < 4; i++) S.crate(x + r(-8, 8), z + r(-9, 9), 1.2); barrel(S, x - 10, z + 3); barrel(S, x - 11, z + 4);
+    } else {
+      // watchtower
+      const t = S.house({ x, z, w: 7, d: 7, floors: 3, floorH: 4.2, wall: m.stone, flat: true, roofMat: m.stone, door: 's', tier: 3, chests: 2, loot: 3, base: m.stone });
+      S.sign('WATCHTOWER', x, Y + 15.5, z + 4.2, 8, 1.8, 0, { glow: '#9ad8ff' }); S.lampPost(x + 8, z + 6, undefined); S.crate(x - 6, z + 6, 1.3);
+    }
+    S.finish();
+  }
+  // ---------- infill houses inside each POI ----------
+  const S2 = new Builder(w);
+  const infill = { rustport: 3, pinewood: 5, neon: 4, fort: 3, quarry: 2, farms: 6, volt: 3, grotto: 3 };
+  for (const p of POIS) {
+    const n = infill[p.id] || 0; if (!n) continue; const Sb = new Builder(w), Y = p.fixedY ?? heightAt(p.x, p.z);
+    let placed = 0;
+    for (let t = 0; t < 120 && placed < n; t++) {
+      const a = srand() * 6.283, rad = p.flatR * (0.45 + srand() * 0.6), hx = p.x + Math.cos(a) * rad, hz = p.z + Math.sin(a) * rad;
+      const ww = 8 + Math.floor(srand() * 5), dd = 8 + Math.floor(srand() * 4);
+      if (!free(w, hx, hz, Math.hypot(ww, dd) / 2 + 2) || roadDist(hx, hz) < 9 || heightAt(hx, hz) < 2) continue;
+      const hy = Sb.gy(hx, hz, ww, dd); if (Math.abs(hy - Y) > 6) continue;
+      const city = p.id === 'neon' || p.id === 'volt', big = city ? srand() < 0.7 : srand() < 0.3;
+      Sb.house({ x: hx, z: hz, w: ww + (city ? 3 : 0), d: dd + (city ? 3 : 0), floors: city ? (big ? 3 : 2) : big ? 2 : 1, wall: city ? (p.id === 'neon' ? m.facade : m.plate) : cols[Math.floor(srand() * cols.length)], roof: m.roof, flat: city, roofMat: m.concrete, door: doorToward(hx, hz, p.x, p.z), tier: p.tier, chests: 1, loot: big ? 3 : 2, chestOff: t, y0: hy });
+      if (srand() < 0.7) { const cx = hx + r(-ww / 2 - 3, ww / 2 + 3), cz = hz + (dd / 2 + 3) * (srand() < 0.5 ? 1 : -1); if (free(w, cx, cz, 1.5)) { Sb.crate(cx, cz, 1.2); if (srand() < 0.5) barrel(Sb, cx + 1.3, cz); } }
+      placed++;
+    }
+    Sb.finish();
+  }
+  S2.finish();
+  // ---------- roadside props ----------
+  const S3 = new Builder(w);
+  for (const [a, b] of ROADS) {
+    const len = Math.hypot(b.x - a.x, b.z - a.z), dx = (b.x - a.x) / len, dz = (b.z - a.z) / len, alongX = Math.abs(dx) > Math.abs(dz);
+    for (let d = 90; d < len - 90; d += 55 + srand() * 40) {
+      const side = srand() < 0.5 ? 1 : -1, off = 5.5 + srand() * 2, x = a.x + dx * d - dz * off * side, z = a.z + dz * d + dx * off * side;
+      if (heightAt(x, z) < 1.8 || !free(w, x, z, 5)) continue;
+      const roll = srand();
+      if (roll < 0.3) car(S3, x, z, alongX, carCols[Math.floor(srand() * carCols.length)]);
+      else if (roll < 0.6) S3.lampPost(x, z, undefined);
+      else if (roll < 0.8) { S3.crate(x, z, 1.3); barrel(S3, x + 1.6, z + 0.3); }
+      else S3.deco(m.woodDark, x - 0.1, heightAt(x, z), z - 0.1, x + 0.1, heightAt(x, z) + 2.4, z + 0.1, 2);
+    }
+  }
+  S3.finish();
 }

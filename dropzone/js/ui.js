@@ -136,13 +136,14 @@ export class UI {
       if (it) {
         const key = it.id; if (img.dataset.k !== key + it.rarity) { img.src = this.icons[key] || ''; img.dataset.k = key + it.rarity; }
         e.style.setProperty('--rc', it.kind === 'weapon' ? RARITY[it.rarity].css : it.kind === 'consumable' ? hexCss(CONSUMABLES[it.id].glow) : '#999'); img.style.display = 'block';
-        cnt.textContent = it.kind === 'consumable' && it.count > 1 ? it.count : it.kind === 'weapon' && it.id !== 'pickaxe' ? it.mag : '';
-      } else { img.style.display = 'none'; img.dataset.k = ''; cnt.textContent = ''; e.style.setProperty('--rc', '#4a5a70'); }
+        cnt.textContent = it.kind === 'consumable' && it.count > 1 ? 'x' + it.count : it.kind === 'weapon' && it.id !== 'pickaxe' ? it.mag : '';
+        const nm = e.querySelector('.nm'); nm.textContent = it.kind === 'weapon' ? WEAPONS[it.id].name : CONSUMABLES[it.id].name;
+      } else { img.style.display = 'none'; img.dataset.k = ''; cnt.textContent = ''; e.querySelector('.nm').textContent = ''; e.style.setProperty('--rc', '#4a5a70'); }
     });
     // ammo
     const it = p.held(); const ab = $('ammoBox');
     if (it && it.kind === 'weapon' && it.id !== 'pickaxe' && !game.buildMode) {
-      const w = WEAPONS[it.id]; ab.classList.add('on'); $('ammoMag').textContent = it.mag; $('ammoRes').textContent = p.ammo[w.ammo]; $('ammoName').textContent = w.name; $('ammoName').style.color = RARITY[it.rarity].css;
+      const w = WEAPONS[it.id]; ab.classList.add('on'); $('ammoMag').textContent = it.mag; $('ammoRes').textContent = p.ammo[w.ammo]; $('ammoName').textContent = RARITY[it.rarity].name + ' ' + w.name; $('ammoName').style.color = RARITY[it.rarity].css;
       $('reloadBar').style.width = p.reloadT > 0 ? (100 - p.reloadT / (game.weaponStatsFor(it).reload) * 100) + '%' : '0%'; $('reloadBar').parentElement.classList.toggle('on', p.reloadT > 0);
     } else ab.classList.remove('on');
     // mats

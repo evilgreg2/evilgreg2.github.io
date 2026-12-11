@@ -62,12 +62,15 @@ export function buildCharacter(skin) {
   const head = new THREE.Group(); head.position.y = 0.76; spine.add(head);
   const hm = mesh(sphereG, M.skin, head); hm.scale.set(0.165, 0.18, 0.17);
   mesh(cap(0.055, 0.06), M.skin, spine, 0, 0.62, 0);                                  // neck
-  const eyeL = mesh(sphereG, M.eye, head, 0.06, 0.02, 0.145); eyeL.scale.set(0.022, 0.034, 0.016);
-  const eyeR = mesh(sphereG, M.eye, head, -0.06, 0.02, 0.145); eyeR.scale.set(0.022, 0.034, 0.016);
-  const nose = mesh(sphereG, M.skin, head, 0, -0.015, 0.165); nose.scale.setScalar(0.022);
-  const brow1 = mesh(rbox(0.06, 0.012, 0.01, 0.004), M.dark, head, 0.06, 0.065, 0.15);
-  const brow2 = mesh(rbox(0.06, 0.012, 0.01, 0.004), M.dark, head, -0.06, 0.065, 0.15);
-  const faceParts = [eyeL, eyeR, nose, brow1, brow2];
+  const faceParts = [];
+  const sclera = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
+  for (const sx of [1, -1]) {
+    const w = mesh(sphereG, sclera, head, sx * 0.062, 0.02, 0.152); w.scale.set(0.034, 0.04, 0.02); faceParts.push(w);
+    const pu = mesh(sphereG, M.eye, head, sx * 0.062, 0.018, 0.168); pu.scale.set(0.019, 0.026, 0.011); faceParts.push(pu);
+    const br = mesh(rbox(0.07, 0.014, 0.014, 0.005), M.dark, head, sx * 0.062, 0.075, 0.147); br.rotation.z = sx * 0.12; faceParts.push(br);
+  }
+  const nose = mesh(sphereG, M.skin, head, 0, -0.025, 0.168); nose.scale.set(0.024, 0.022, 0.024); faceParts.push(nose);
+  const mouth = mesh(new THREE.TorusGeometry(0.036, 0.006, 6, 14, Math.PI), M.dark, head, 0, -0.045, 0.152); mouth.rotation.z = Math.PI; mouth.scale.set(1, 0.7, 0.8); faceParts.push(mouth);
 
   // arms
   const mkArm = (side) => {
@@ -110,33 +113,35 @@ export function buildCharacter(skin) {
 function addExtras(c, s, M, mesh) {
   const head = c.head, spine = c.spine;
   const hideFace = () => c.faceParts.forEach((f) => (f.visible = false));
-  const glowEyes = (y = 0.02, z = 0.14, sp = 0.06) => {
-    for (const sx of [1, -1]) { const e = mesh(sphereG, M.trim, head, sx * sp, y, z); e.scale.set(0.03, 0.016, 0.01); e.castShadow = false; }
+  // spherical band of the head: theta measured from the top pole (0..PI)
+  const band = (mat, t0, t1, sx = 0.19, sy = 0.2, sz = 0.2, y = 0, z = 0, tilt = 0) => {
+    const o = mesh(new THREE.SphereGeometry(1, 24, 14, 0, Math.PI * 2, t0, t1 - t0), mat, head, 0, y, z); o.scale.set(sx, sy, sz); o.rotation.x = tilt; o.material.side === undefined; return o;
+  };
+  const eyeGlow = (y = 0.02, sp = 0.062, w = 0.034, h = 0.016) => {
+    for (const sx of [1, -1]) { const e = mesh(sphereG, M.trim, head, sx * sp, y, 0.165); e.scale.set(w, h, 0.012); e.castShadow = false; e.rotation.z = -sx * 0.18; }
   };
   switch (s.extra) {
     case 'recon': {
-      const h = mesh(sphereG, M.suit, head, 0, 0.045, -0.005); h.scale.set(0.19, 0.17, 0.195);
-      const rim = mesh(new THREE.TorusGeometry(1, 0.1, 6, 22), M.accent, head, 0, 0.02, 0); rim.rotation.x = Math.PI / 2; rim.scale.set(0.19, 0.19, 0.19); rim.position.y = 0.0;
-      mesh(rbox(0.3, 0.07, 0.06, 0.03), M.trim, head, 0, 0.1, 0.12);    // goggles strap
-      for (const sx of [1, -1]) mesh(cap(0.03, 0.01), M.trim, head, sx * 0.07, 0.1, 0.16).rotation.z = Math.PI / 2;
+      band(M.suit, 0, 1.22, 0.19, 0.19, 0.2, 0.03, -0.005, -0.18);
+      const rim = mesh(new THREE.TorusGeometry(1, 0.07, 6, 28), M.accent, head, 0, 0.075, 0.0); rim.rotation.x = Math.PI / 2 - 0.18; rim.scale.set(0.19, 0.2, 0.19);
+      mesh(rbox(0.16, 0.028, 0.06, 0.01), M.trim, head, 0, 0.125, 0.175);       // front badge
+      for (const sx of [1, -1]) mesh(rbox(0.025, 0.12, 0.06, 0.01), M.accent, head, sx * 0.172, -0.05, 0.0);  // chin strap
       mesh(rbox(0.12, 0.2, 0.06, 0.02), M.accent, spine, 0, 0.5, 0.16).scale.set(1, 0.25, 1);
       break;
     }
     case 'ranger': {
-      const brim = mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.02, 24), M.accent, head, 0, 0.1, 0);
-      const top = mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.13, 20), M.accent, head, 0, 0.17, 0);
+      mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.02, 24), M.accent, head, 0, 0.1, 0);
+      mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.13, 20), M.accent, head, 0, 0.17, 0);
       mesh(new THREE.CylinderGeometry(0.172, 0.172, 0.04, 20), M.trim, head, 0, 0.13, 0);
       const f = mesh(new THREE.ConeGeometry(0.03, 0.2, 6), M.suit, head, 0.14, 0.2, -0.04); f.rotation.z = -0.9;
-      mesh(rbox(0.1, 0.52, 0.28, 0.05), M.accent, spine, -0.23, 0.33, 0).scale.set(0.5, 1, 1); // vest strap
+      mesh(rbox(0.1, 0.52, 0.28, 0.05), M.accent, spine, -0.23, 0.33, 0).scale.set(0.5, 1, 1);
       const bed = mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.5, 12), M.suit, spine, 0, 0.62, -0.25); bed.rotation.z = Math.PI / 2;
       break;
     }
     case 'ninja': {
-      const hood = mesh(sphereG, M.suit, head, 0, 0.01, -0.005); hood.scale.set(0.19, 0.2, 0.195);
-      hideFace();
-      const strip = mesh(rbox(0.3, 0.065, 0.05, 0.02), M.skin, head, 0, 0.03, 0.14); strip.scale.set(1, 1, 0.8);
-      glowEyes(0.035, 0.172, 0.055);
-      const band = mesh(new THREE.TorusGeometry(1, 0.1, 6, 26), M.trim, head, 0, 0.1, 0); band.rotation.x = Math.PI / 2; band.scale.set(0.195, 0.195, 0.2);
+      band(M.suit, 0, 1.28, 0.19, 0.2, 0.2, 0.0, -0.005);                 // hood top
+      band(M.suit, 1.78, Math.PI, 0.19, 0.2, 0.2, 0.0, -0.005);           // face mask below the eyes
+      const hb = mesh(new THREE.TorusGeometry(1, 0.11, 6, 28), M.trim, head, 0, 0.092, 0.0); hb.rotation.x = Math.PI / 2; hb.scale.set(0.19, 0.2, 0.19);
       for (let i = 0; i < 2; i++) { const t = mesh(rbox(0.05, 0.03, 0.4, 0.01), M.trim, head, i ? 0.05 : -0.05, 0.1, -0.35); t.rotation.set(0.25, i ? 0.35 : -0.35, 0); c.anim.push({ o: t, k: 'flap', i }); }
       for (const sx of [1, -1]) { const pad = mesh(rbox(0.16, 0.05, 0.2, 0.02), M.accent, spine, sx * 0.3, 0.6, 0); mesh(rbox(0.12, 0.012, 0.15, 0.004), M.trim, pad, 0, 0.03, 0); }
       break;
@@ -146,46 +151,52 @@ function addExtras(c, s, M, mesh) {
         const a = (i / 7) * Math.PI * 2, cone = mesh(new THREE.ConeGeometry(0.035, 0.18 + (i % 2) * 0.1, 5), M.trim, head, Math.sin(a) * 0.13, 0.19, Math.cos(a) * 0.13);
         cone.rotation.set(Math.cos(a) * 0.35, 0, -Math.sin(a) * 0.35);
       }
+      band(M.suit, 0, 1.05, 0.185, 0.19, 0.195, 0.02, -0.01);
       const collar = mesh(new THREE.TorusGeometry(0.17, 0.07, 8, 18), M.white, spine, 0, 0.6, 0); collar.rotation.x = Math.PI / 2;
       for (const sx of [1, -1]) { const sp = mesh(new THREE.ConeGeometry(0.06, 0.26, 5), M.trim, spine, sx * 0.34, 0.66, 0); sp.rotation.z = -sx * 0.6; }
-      glowEyes(0.02, 0.15, 0.06);
       break;
     }
     case 'bunny': {
-      const hood = mesh(sphereG, M.suit, head, 0, 0.0, -0.03); hood.scale.set(0.19, 0.2, 0.19);
+      band(M.suit, 0, 1.2, 0.19, 0.2, 0.2, 0.02, -0.01, -0.1);
       for (const sx of [1, -1]) {
         const ear = new THREE.Group(); ear.position.set(sx * 0.07, 0.17, -0.02); ear.rotation.set(-0.12, 0, -sx * 0.16); head.add(ear);
         const o = mesh(cap(0.06, 0.34), M.suit, ear, 0, 0.22, 0); o.scale.z = 0.55;
         const inn = mesh(cap(0.034, 0.3), M.trim, ear, 0, 0.22, 0.03); inn.scale.z = 0.4;
         c.anim.push({ o: ear, k: 'ear', i: sx });
       }
+      for (const sx of [1, -1]) { const ck = mesh(sphereG, M.trim, head, sx * 0.1, -0.035, 0.145); ck.scale.set(0.028, 0.02, 0.012); ck.material = ck.material; }
       const tail = mesh(sphereG, M.white, spine, 0, 0.12, -0.3); tail.scale.setScalar(0.09);
-      for (const sx of [1, -1]) mesh(new THREE.SphereGeometry(0.02, 8, 8), M.trim, head, sx * 0.17, -0.04, 0.03);
       break;
     }
     case 'knight': {
-      const helm = mesh(rbox(0.36, 0.38, 0.38, 0.12), M.suit, head, 0, 0.02, -0.01);
       hideFace();
-      mesh(rbox(0.3, 0.05, 0.05, 0.015), M.trim, head, 0, 0.04, 0.185);          // glowing visor slit
+      const helm = mesh(rbox(0.37, 0.4, 0.38, 0.12), M.suit, head, 0, 0.02, -0.01);
+      mesh(rbox(0.31, 0.06, 0.04, 0.015), M.dark, head, 0, 0.045, 0.185);                    // visor recess
+      for (const sx of [1, -1]) { const e = mesh(rbox(0.09, 0.03, 0.03, 0.01), M.trim, head, sx * 0.07, 0.045, 0.196); e.rotation.z = sx * 0.2; }
+      for (let i = 0; i < 3; i++) mesh(rbox(0.16, 0.012, 0.03, 0.004), M.dark, head, 0, -0.06 - i * 0.03, 0.19);   // mouth grille
+      mesh(rbox(0.035, 0.1, 0.36, 0.01), M.accent, head, 0, 0.24, -0.01);                  // crest
       for (const sx of [1, -1]) { const h = mesh(new THREE.ConeGeometry(0.05, 0.3, 8), M.accent, head, sx * 0.17, 0.2, 0); h.rotation.z = -sx * 0.7; }
       for (const sx of [1, -1]) { const pad = mesh(sphereG, M.suit, spine, sx * 0.31, 0.58, 0); pad.scale.set(0.15, 0.11, 0.15); mesh(rbox(0.15, 0.015, 0.05, 0.005), M.trim, pad, 0, 0.8, 0.5).scale.set(2, 0.6, 1); }
-      mesh(rbox(0.3, 0.3, 0.05, 0.02), M.accent, spine, 0, 0.34, 0.15);        // breast plate
-      mesh(rbox(0.07, 0.24, 0.02, 0.01), M.trim, spine, 0, 0.34, 0.18);        // lava crack
+      mesh(rbox(0.3, 0.3, 0.05, 0.02), M.accent, spine, 0, 0.34, 0.15);
+      mesh(rbox(0.07, 0.24, 0.02, 0.01), M.trim, spine, 0, 0.34, 0.18);
       break;
     }
     case 'gold': {
-      const helm = mesh(sphereG, M.suit, head, 0, 0.035, -0.005); helm.scale.set(0.19, 0.18, 0.2);
-      const crest = mesh(rbox(0.04, 0.12, 0.34, 0.015), M.suit, head, 0, 0.2, -0.02);
-      mesh(rbox(0.3, 0.06, 0.04, 0.015), M.dark, head, 0, 0.05, 0.17);
+      band(M.suit, 0, 1.3, 0.19, 0.19, 0.2, 0.03, -0.005, -0.12);
+      mesh(rbox(0.04, 0.12, 0.34, 0.015), M.suit, head, 0, 0.21, -0.02);
+      for (const sx of [1, -1]) mesh(rbox(0.13, 0.075, 0.03, 0.02), M.dark, head, sx * 0.07, 0.025, 0.172);   // shades
+      mesh(rbox(0.04, 0.012, 0.03, 0.004), M.dark, head, 0, 0.03, 0.172);
       const chain = mesh(new THREE.TorusGeometry(0.16, 0.018, 6, 24), M.trim, spine, 0, 0.52, 0.04); chain.rotation.x = 1.2;
       mesh(sphereG, M.trim, spine, 0, 0.38, 0.17).scale.setScalar(0.04);
       for (const sx of [1, -1]) mesh(rbox(0.15, 0.06, 0.2, 0.02), M.suit, spine, sx * 0.31, 0.6, 0);
       break;
     }
     case 'void': {
-      const hood = mesh(sphereG, M.suit, head, 0, 0.01, -0.02); hood.scale.set(0.2, 0.21, 0.21);
-      hideFace(); mesh(sphereG, M.dark, head, 0, 0.0, 0.07).scale.set(0.15, 0.15, 0.1);
-      glowEyes(0.02, 0.148, 0.055);
+      hideFace();
+      band(M.suit, 0, 1.45, 0.2, 0.21, 0.21, 0.0, -0.02);
+      mesh(sphereG, M.dark, head, 0, -0.02, 0.0).scale.set(0.172, 0.172, 0.178);                       // empty face
+      band(M.suit, 1.9, Math.PI, 0.2, 0.21, 0.21, 0.0, -0.02);
+      eyeGlow(0.02, 0.06, 0.036, 0.02);
       const cape = mesh(rbox(0.46, 0.7, 0.04, 0.02), M.accent, spine, 0, 0.1, -0.25); cape.rotation.x = 0.12; c.anim.push({ o: cape, k: 'cape' });
       for (let i = 0; i < 5; i++) { const sh = mesh(new THREE.OctahedronGeometry(0.06 + (i % 2) * 0.025), M.trim, c.model, 0, 0, 0); sh.castShadow = false; c.spin.push({ o: sh, a: i / 5 * Math.PI * 2, r: 0.62 + (i % 2) * 0.1, y: 0.75 + (i % 3) * 0.28 }); }
       break;
@@ -204,18 +215,22 @@ export function buildGlider(color = 0x19f0ff) {
   }
   const grp = new THREE.Group();
   const cm = new THREE.MeshStandardMaterial({ color, map: gliderCache, roughness: 0.55, side: THREE.DoubleSide, emissive: color, emissiveIntensity: 0.25 });
-  const geo = new THREE.CylinderGeometry(2.4, 2.4, 2.0, 28, 1, true, Math.PI * 0.18, Math.PI * 0.64);
-  const canopy = new THREE.Mesh(geo, cm); canopy.rotation.set(Math.PI / 2, 0, Math.PI / 2); canopy.rotation.order = 'YXZ';
-  canopy.position.set(0, -1.7, 0);
-  // orient: arc across X, thickness along Z
-  canopy.rotation.set(0, 0, 0); canopy.rotation.z = Math.PI / 2; canopy.rotation.y = Math.PI / 2;
-  const holder = new THREE.Group(); holder.add(canopy);
-  holder.rotation.x = 0.0; grp.add(holder); canopy.castShadow = true;
-  const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 });
+  const HW = 2.1, HD = 1.5, BASE = 3.3, ARCH = 0.95;
+  const surf = (x, z) => BASE + ARCH * (1 - (x / HW) * (x / HW)) - (z / HD) * (z / HD) * 0.18 + z * 0.12;
+  const geo = new THREE.PlaneGeometry(HW * 2, HD * 2, 18, 8); geo.rotateX(-Math.PI / 2);
+  const pa = geo.attributes.position; for (let i = 0; i < pa.count; i++) pa.setY(i, surf(pa.getX(i), pa.getZ(i)));
+  geo.computeVertexNormals();
+  const canopy = new THREE.Mesh(geo, cm); canopy.castShadow = true; grp.add(canopy);
+  // pointed leading edge ribs
+  const rib = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+  for (const sx of [-1, 0, 1]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, HD * 2, 6), rib); r.rotation.x = Math.PI / 2; r.position.set(sx * HW * 0.98, surf(sx * HW * 0.98, 0) + 0.02, 0); if (sx === 0) r.position.x = 0; grp.add(r); }
+  // lines run from points on the canopy edges down to the harness
   const pts = [];
-  for (const sx of [-1, 1]) for (const sz of [-0.5, 0.5]) { pts.push(new THREE.Vector3(sx * 0.2, 0.2, sz * 0.1), new THREE.Vector3(sx * 1.45, 1.6, sz * 0.9)); }
-  grp.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), lineMat));
-  canopy.position.set(0, 1.8, 0);
+  const hook = (sx) => new THREE.Vector3(sx * 0.22, 1.5, -0.05);
+  for (const sx of [-1, 1]) for (const [fx, fz] of [[1, -0.9], [1, 0], [1, 0.9], [0.55, -0.9], [0.55, 0.9]]) {
+    const x = sx * HW * fx, z = fz * HD * 0.95; pts.push(new THREE.Vector3(x, surf(x, z) - 0.02, z), hook(sx));
+  }
+  grp.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })));
   grp.userData.canopy = canopy;
   return grp;
 }

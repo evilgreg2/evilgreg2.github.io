@@ -75,20 +75,28 @@ export class Batch {
     let g = geo.clone();
     if (g.index) { const n = g.toNonIndexed(); g.dispose(); g = n; }
     if (rotY) g.rotateY(rotY);
-    g.translate(x, y, z); e.push(g);
+    g.translate(x, y, z); const rec = { g, mesh: null, start: 0, count: g.attributes.position.count, dead: false }; e.push(rec); return rec;
   }
   box(mat, x0, y0, z0, x1, y1, z1, ts = 4) {
-    this.add(mat, boxGeo(x1 - x0, y1 - y0, z1 - z0, ts), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    return this.add(mat, boxGeo(x1 - x0, y1 - y0, z1 - z0, ts), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
   }
   build(parent, { cast = true, receive = true } = {}) {
     const out = [];
     for (const [mat, list] of this.m) {
-      const merged = mergeGeometries(list, false);
-      list.forEach((g) => g.dispose());
-      const mesh = new THREE.Mesh(merged, mat);
+      const merged = mergeGeometries(list.map((r) => r.g), false);
+      let off = 0; for (const r of list) { r.start = off; off += r.count; r.g.dispose(); r.g = null; }
+      const mesh = new THREE.Mesh(merged, mat); for (const r of list) r.mesh = mesh;
       mesh.castShadow = cast && !mat.transparent; mesh.receiveShadow = receive;
       parent.add(mesh); out.push(mesh);
     }
     this.m.clear(); return out;
   }
+}
+
+// hide one box of a merged mesh by collapsing its vertices
+export function hideRec(rec) {
+  if (!rec || rec.dead || !rec.mesh) return; rec.dead = true;
+  const pa = rec.mesh.geometry.attributes.position, a = pa.array;
+  for (let i = rec.start * 3, e = (rec.start + rec.count) * 3; i < e; i++) a[i] = 0;
+  pa.needsUpdate = true;
 }

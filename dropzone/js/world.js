@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeTextures } from './textures.js';
 import { heightAt, POIS, roadDist, MAP_R, WATER_Y, slopeAt } from './terrain.js';
 import { trees as treeHash, addBox } from './physics.js';
-import { buildPOIs } from './structures.js';
+import { buildPOIs, buildSettlements } from './structures.js';
 import { srand, fbm, smoothstep, clamp, lerp, rr } from './util.js';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -26,7 +26,7 @@ export class World {
     this.makeTerrain(T); progress('Filling the ocean', 0.34); await tick();
     this.makeWater(T); this.makeClouds(T); progress('Planting forests', 0.44); await tick();
     this.makeVegetation(); progress('Building towns and landmarks', 0.6); await tick();
-    buildPOIs(this); progress('Finishing touches', 0.92); await tick();
+    buildPOIs(this); buildSettlements(this); progress('Finishing touches', 0.92); await tick();
     this.makeLampLights();
     progress('Ready', 1);
   }
@@ -169,7 +169,7 @@ export class World {
     const rg = new THREE.IcosahedronGeometry(1, 1); { const p = rg.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.8 + fbm(p.getX(i) * 2.5 + 3, p.getZ(i) * 2.5 + p.getY(i) * 2, 2) * 0.5; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.8, p.getZ(i) * k); } }
     const rock = col(rg, 0x8a8a86);
     const mk = (geo, max, rough = 0.9) => { const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, flatShading: geo === rock, envMapIntensity: 0.4 }), max); im.castShadow = true; im.receiveShadow = true; im.count = 0; this.group.add(im); return im; };
-    const IM = { pine: mk(pine, 2200), oak: mk(oak, 1600), palm: mk(palm, 500), rock: mk(rock, 500) };
+    const IM = { pine: mk(pine, 5200), oak: mk(oak, 3600), palm: mk(palm, 1100), rock: mk(rock, 900) };
     this.IM = IM; this.instData = { pine: [], oak: [], palm: [], rock: [] };
     const dummy = new THREE.Object3D(), tint = new THREE.Color();
     const place = (kind, x, z, y, s, hFrac, rad, hp, whiten = 0) => {
@@ -181,7 +181,7 @@ export class World {
       treeHash.insert(o); this.treeObjs.push(o); this.instData[kind].push(o);
     };
     const poiBlock = (x, z) => { for (const p of POIS) if (Math.hypot(x - p.x, z - p.z) < p.flatR + p.fall * 0.7) return true; return false; };
-    for (let gx = -MAP_R - 40; gx < MAP_R + 40; gx += 8.5) for (let gz = -MAP_R - 40; gz < MAP_R + 40; gz += 8.5) {
+    for (let gx = -MAP_R - 40; gx < MAP_R + 40; gx += 6.3) for (let gz = -MAP_R - 40; gz < MAP_R + 40; gz += 6.3) {
       const x = gx + (srand() - 0.5) * 8, z = gz + (srand() - 0.5) * 8, h = heightAt(x, z);
       if (h < 1.3 || poiBlock(x, z) || roadDist(x, z) < 5) continue;
       const dens = fbm(x * 0.012 + 40, z * 0.012 + 11, 4); if (dens < 0.5 - (h < 6 ? 0.04 : 0) || srand() > (dens - 0.4) * 2.2) continue;
@@ -192,7 +192,7 @@ export class World {
       else if (h < 20 && srand() < 0.6) place('oak', x, z, h, 0.8 + srand() * 0.6, 6, 0.45, 6, 0);
       else place('pine', x, z, h, 0.8 + srand() * 0.7, 8, 0.4, 6, white);
     }
-    for (let k = 0; k < 520; k++) {
+    for (let k = 0; k < 900; k++) {
       const a = srand() * 6.28, d = Math.sqrt(srand()) * (MAP_R + 20), x = Math.cos(a) * d, z = Math.sin(a) * d, h = heightAt(x, z);
       if (h < -0.2 || poiBlock(x, z) || roadDist(x, z) < 6) continue; if (h < 3 && srand() < 0.5) continue;
       const big = srand() < 0.2 ? 2.4 : 0.9 + srand() * 0.9; place('rock', x, z, h, big, 1, 1.1, big > 2 ? 18 : 10);

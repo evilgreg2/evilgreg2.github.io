@@ -49,8 +49,11 @@ export class Build {
   plan(f, type) {
     const [dx, dz] = faceDir(f.yaw), cx = Math.floor(f.pos.x / GRID), cz = Math.floor(f.pos.z / GRID);
     let baseY = this.baseFor(f), x, z, key, sizeX = GRID, sizeZ = GRID, y = baseY, rot = 0;
+    const up = f.pitch > 0.6, down = f.pitch < -0.8;
+    if (up && (type === 'wall' || type === 'floor')) baseY += GRID;
+    y = baseY;
     if (type === 'wall') { x = (cx + 0.5) * GRID + dx * GRID / 2; z = (cz + 0.5) * GRID + dz * GRID / 2; key = `w|${cx}|${cz}|${dx}|${dz}|${Math.round(baseY * 4)}`; if (dx === -1) key = `w|${cx - 1}|${cz}|1|0|${Math.round(baseY * 4)}`; if (dz === -1) key = `w|${cx}|${cz - 1}|0|1|${Math.round(baseY * 4)}`; }
-    else if (type === 'floor') { x = (cx + dx + 0.5) * GRID; z = (cz + dz + 0.5) * GRID; key = `f|${cx + dx}|${cz + dz}|${Math.round(baseY * 4)}`; }
+    else if (type === 'floor') { const own = up || down, ox = own ? 0 : dx, oz = own ? 0 : dz; x = (cx + ox + 0.5) * GRID; z = (cz + oz + 0.5) * GRID; key = `f|${cx + ox}|${cz + oz}|${Math.round(baseY * 4)}`; }
     else if (type === 'stairs') { x = (cx + dx + 0.5) * GRID; z = (cz + dz + 0.5) * GRID; key = `s|${cx + dx}|${cz + dz}|${Math.round(baseY * 4)}`; }
     else { x = (cx + 0.5) * GRID; z = (cz + 0.5) * GRID; baseY += GRID; y = baseY; key = `r|${cx}|${cz}|${Math.round(baseY * 4)}`; }
     let valid = !this.keys.has(key);
@@ -59,7 +62,7 @@ export class Build {
       const hx = dx !== 0 ? 0.15 : GRID / 2, hz = dz !== 0 ? 0.15 : GRID / 2;
       if (Math.abs(f.pos.x - x) < hx + 0.4 && Math.abs(f.pos.z - z) < hz + 0.4 && f.pos.y < baseY + GRID && f.pos.y + 1.8 > baseY) valid = false;
     }
-    if (valid && (type === 'floor' || type === 'roof') && Math.abs(f.pos.x - x) < GRID / 2 + 0.4 && Math.abs(f.pos.z - z) < GRID / 2 + 0.4 && f.pos.y + 1.8 > baseY - 0.3 && f.pos.y < baseY + 0.6) valid = false;
+    if (valid && (type === 'floor' || type === 'roof') && Math.abs(f.pos.x - x) < GRID / 2 + 0.4 && Math.abs(f.pos.z - z) < GRID / 2 + 0.4 && f.pos.y + 1.8 > baseY - 0.3 && f.pos.y < baseY - 0.4) valid = false;
     return { type, x, z, y, baseY, dx, dz, key, valid };
   }
 
