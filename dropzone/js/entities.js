@@ -1,0 +1,312 @@
+// Fighters (the player and bots): movement states, inventory, combat, and bot AI.
+import * as THREE from 'three';
+import { moveBody, groundAt, lineClear } from './physics.js';
+import { buildCharacter, animateChar, buildGlider, SKINS } from './character.js';
+import { WEAPONS, weaponStats, weaponModel, consumableModel, CONSUMABLES, AMMO } from './weapons.js';
+import { heightAt, POIS, MAP_R, WATER_Y } from './terrain.js';
+import { clamp, angDiff, damp, rr, pick, lerp } from './util.js';
+
+let NEXT_ID = 1;
+const V3 = THREE.Vector3;
+const modelCache = new Map();
+function heldModel(it) {
+  const key = it.kind + it.id + (it.rarity || '');
+  let m = modelCache.get(key);
+  if (!m) { m = it.kind === 'weapon' ? weaponModel(it.id, it.rarity) : consumableModel(it.id); modelCache.set(key, m); }
+  const c = m.clone(); c.userData.muzzle = m.userData.muzzle; return c;
+}
+
+export class Fighter {
+  constructor(game, name, skin, isPlayer = false) {
+    this.g = game; this.id = NEXT_ID++; this.name = name; this.skin = skin; this.isPlayer = isPlayer;
+    this.char = buildCharacter(skin);
+    this.char.glider = buildGlider(skin.trim); this.char.root.add(this.char.glider); this.char.glider.visible = false;
+    game.scene.add(this.char.root);
+    this.pos = new V3(); this.vel = new V3(); this.r = 0.42; this.h = 1.8; this.onGround = false; this.inWater = false;
+    this.yaw = 0; this.pitch = 0; this.bodyYaw = 0; this.crouch = false;
+    this.intent = { mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, fire: false, use: false, emote: false };
+    this.heldKey = ''; this.muzzleObj = null; this.deadTimer = 0; this.stateT = 0; this.emoteT = 0;
+    this.resetStats();
+  }
+  resetStats() {
+    this.health = 100; this.shield = 0; this.alive = true; this.state = 'lobby'; this.kills = 0;
+    this.inv = [{ kind: 'weapon', id: 'pickaxe', rarity: 'common' }, null, null, null, null, null]; this.sel = 0;
+    this.ammo = { light: 0, medium: 0, shells: 0, heavy: 0, rockets: 0 };
+    this.mats = { wood: this.isPlayer ? 150 : 0, stone: this.isPlayer ? 60 : 0, metal: this.isPlayer ? 30 : 0 }; this.buildMat = 'wood';
+    this.cool = 0; this.reloadT = 0; this.reloading = null; this.swingT = 0; this.swingHit = false; this.useT = 0; this.useMax = 0; this.lastShot = -9; this.hurtT = 0;
+    this.deadTimer = 0; this.char.deadT = 0; this.vel.set(0, 0, 0); this.char.root.visible = true; this.heldKey = ''; this.dropAt = null; this.recoil = 0;
+  }
+  held() { return this.inv[this.sel]; }
+  eye(out = new V3()) { return out.set(this.pos.x, this.pos.y + (this.crouch ? 1.2 : 1.55), this.pos.z); }
+  gunStats() { const it = this.held(); return it && it.kind === 'weapon' && it.id !== 'pickaxe' ? weaponStats(it) : null; }
+  hasGun() { return this.inv.some((it) => it && it.kind === 'weapon' && it.id !== 'pickaxe'); }
+  select(i) {
+    if (i < 0 || i >= this.inv.length || i === this.sel) return;
+    this.sel = i; this.reloadT = 0; this.reloading = null; this.useT = 0;
+  }
+  selectBest(dist = 30, needAmmo = true) {
+    let bi = -1, bs = -1;
+    this.inv.forEach((it, i) => {
+      if (!it || it.kind !== 'weapon' || it.id === 'pickaxe') return;
+      const w = WEAPONS[it.id]; if (needAmmo && it.mag <= 0 && this.ammo[w.ammo] <= 0) return;
+      let s = 10 + ['common', 'uncommon', 'rare', 'epic', 'legendary'].indexOf(it.rarity);
+      if (w.rocket) s -= 6; if (it.id === 'shotgun') s += dist < 14 ? 12 : -8; if (it.id === 'sniper') s += dist > 70 ? 12 : -9; if (it.id === 'smg') s += dist < 25 ? 6 : 0; if (it.id === 'ar') s += 5;
+      if (s > bs) { bs = s; bi = i; }
+    });
+    if (bi >= 0) this.select(bi); return bi >= 0;
+  }
+  findConsumable(pred) { return this.inv.findIndex((it) => it && it.kind === 'consumable' && pred(CONSUMABLES[it.id])); }
+
+  // ---- inventory ----
+  pickup(item) {
+    if (item.kind === 'ammo') { this.ammo[item.id] = Math.min(999, this.ammo[item.id] + item.count); return { ok: true }; }
+    if (item.kind === 'consumable') {
+      const c = CONSUMABLES[item.id];
+      const i = this.inv.findIndex((x) => x && x.kind === 'consumable' && x.id === item.id && x.count < c.stack);
+      if (i >= 0) { const add = Math.min(c.stack - this.inv[i].count, item.count); this.inv[i].count += add; return { ok: true, rest: item.count - add > 0 ? { ...item, count: item.count - add } : null }; }
+      const e = this.inv.findIndex((x, k) => k > 0 && !x); if (e >= 0) { this.inv[e] = { ...item }; return { ok: true }; }
+      return { ok: false };
+    }
+    const e = this.inv.findIndex((x, k) => k > 0 && !x);
+    if (e >= 0) { this.inv[e] = { ...item }; this.ammo[WEAPONS[item.id].ammo] = Math.min(999, this.ammo[WEAPONS[item.id].ammo] + WEAPONS[item.id].mag * 2); if (this.isPlayer && this.sel === 0) this.select(e); return { ok: true }; }
+    let s = this.sel; if (s === 0 || !this.inv[s]) s = this.inv.findIndex((x, k) => k > 0 && x && x.kind === 'weapon'); if (s < 1) s = 1;
+    const old = this.inv[s]; this.inv[s] = { ...item }; this.ammo[WEAPONS[item.id].ammo] = Math.min(999, this.ammo[WEAPONS[item.id].ammo] + WEAPONS[item.id].mag);
+    this.sel = s; this.heldKey = ''; return { ok: true, swapped: old };
+  }
+  reload() {
+    const it = this.held(), st = this.gunStats(); if (!st || this.reloadT > 0 || it.mag >= st.mag || this.ammo[st.ammo] <= 0) return;
+    this.reloadT = st.reload; this.reloading = it;
+  }
+  fire(aim) {
+    const it = this.held(); if (!it || it.kind !== 'weapon') return;
+    if (it.id === 'pickaxe') { if (this.swingT <= 0) { this.swingT = 0.001; this.swingHit = false; } return; }
+    const st = weaponStats(it);
+    if (this.cool > 0 || this.reloadT > 0) return;
+    if (it.mag <= 0) { this.reload(); return; }
+    it.mag--; this.cool = 1 / st.rate; this.lastShot = this.g.time; this.recoil = Math.min(1, this.recoil + 0.25);
+    this.g.shoot(this, it, st, aim);
+    if (it.mag <= 0 && !this.isPlayer) this.reload();
+  }
+  useConsumable(dt) {
+    const it = this.held(); if (!it || it.kind !== 'consumable') return false;
+    const c = CONSUMABLES[it.id];
+    if ((c.heal && this.health >= c.hpMax) && !c.shield) return false;
+    if (c.shield && !c.heal && this.shield >= c.shMax) return false;
+    if (this.useT <= 0) { this.useT = c.use; this.useMax = c.use; }
+    return true;
+  }
+  finishUse() {
+    const it = this.held(), c = CONSUMABLES[it.id];
+    if (c.heal) this.health = Math.min(c.hpMax, this.health + c.heal);
+    if (c.shield) this.shield = Math.min(c.shMax, this.shield + c.shield);
+    it.count--; if (it.count <= 0) { this.inv[this.sel] = null; this.sel = 0; }
+    this.g.fx.ring(this.pos.x, this.pos.y, this.pos.z, 1.6, c.shield ? 0x4aa8ff : 0x66ff99, 0.5);
+    for (let i = 0; i < 14; i++) this.g.fx.add.emit(this.pos.x + rr(-0.5, 0.5), this.pos.y + rr(0, 1.8), this.pos.z + rr(-0.5, 0.5), 0, rr(1, 2.5), 0, 0.8, 0.22, 0.05, c.shield ? 0.4 : 0.6, c.shield ? 1.4 : 2.4, c.shield ? 3 : 1.2, 1);
+  }
+
+  // ---- damage ----
+  damage(amount, attacker, head = false, wname = 'Weapon') {
+    if (!this.alive || this.state === 'bus' || this.state === 'lobby') return;
+    let rem = amount;
+    if (this.shield > 0) { const s = Math.min(this.shield, rem); this.shield -= s; rem -= s; }
+    this.health -= rem; this.hurtT = 0.3; this.useT = 0;
+    this.g.onDamage(this, attacker, amount, head);
+    if (this.brain && attacker && attacker !== this) this.brain.provoked(attacker);
+    if (this.health <= 0) { this.health = 0; this.die(attacker, wname); }
+  }
+  die(attacker, wname) {
+    this.alive = false; this.state = 'dead'; this.deadTimer = 0; this.vel.set(this.vel.x * 0.3, 0, this.vel.z * 0.3);
+    this.g.onDeath(this, attacker, wname);
+  }
+
+  // ---- per-frame ----
+  update(dt) {
+    const I = this.intent;
+    this.cool -= dt; this.hurtT -= dt; this.recoil = Math.max(0, this.recoil - dt * 3); this.stateT += dt;
+    if (!this.alive) { this.deadTimer += dt; this.vel.x *= 0.9; this.vel.z *= 0.9; if (this.state === 'dead') moveBody(this, dt, true); this.syncModel(dt); return; }
+    if (this.state === 'bus' || this.state === 'lobby') { this.syncModel(dt); return; }
+    if (this.reloadT > 0) { this.reloadT -= dt; if (this.reloadT <= 0 && this.reloading) { const it = this.reloading, st = weaponStats(it); if (this.held() === it) { const need = st.mag - it.mag, take = Math.min(need, this.ammo[st.ammo]); it.mag += take; this.ammo[st.ammo] -= take; } this.reloading = null; } }
+    if (this.useT > 0) { this.useT -= dt; if (this.useT <= 0) this.finishUse(); }
+    if (this.swingT > 0) { this.swingT += dt / 0.5; if (!this.swingHit && this.swingT > 0.4) { this.swingHit = true; this.g.pickaxeHit(this); } if (this.swingT >= 1) this.swingT = 0; }
+    this.yaw = I.yaw; this.pitch = I.pitch;
+    if (this.state === 'freefall' || this.state === 'glide') this.stepAir(dt, I);
+    else this.stepGround(dt, I);
+    // keep on the playable plane
+    this.syncModel(dt);
+  }
+  stepAir(dt, I) {
+    const f = new V3(Math.sin(this.yaw), 0, Math.cos(this.yaw)), r = new V3(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
+    const agl = this.pos.y - groundAt(this.pos.x, this.pos.z, this.pos.y + 5, 0.3).g;
+    if (this.state === 'freefall') {
+      const wish = f.clone().multiplyScalar(I.mz).addScaledVector(r, I.mx); if (wish.lengthSq() > 1) wish.normalize();
+      const k = Math.min(1, dt * 1.6);
+      this.vel.x += (wish.x * 26 - this.vel.x) * k; this.vel.z += (wish.z * 26 - this.vel.z) * k;
+      const target = this.pitch < -0.5 ? -80 : -58; this.vel.y += (target - this.vel.y) * Math.min(1, dt * 0.9);
+      if (this.stateT > 0.6 && (I.jump || agl < 95)) { this.state = 'glide'; this.stateT = 0; if (this.isPlayer) this.g.ui.toast('Glider deployed'); }
+    } else {
+      const sp = 17 * (0.6 + 0.4 * Math.max(0, I.mz)) + Math.max(0, -this.pitch) * 14;
+      const wish = f.clone().multiplyScalar(1).addScaledVector(r, I.mx * 0.5).normalize();
+      const k = Math.min(1, dt * 2.0);
+      this.vel.x += (wish.x * sp - this.vel.x) * k; this.vel.z += (wish.z * sp - this.vel.z) * k;
+      this.vel.y += ((-8.5 - Math.max(0, -this.pitch) * 12) - this.vel.y) * Math.min(1, dt * 2.5);
+    }
+    this.onGround = false; moveBody(this, dt, false);
+    if (this.onGround) { this.state = 'ground'; this.stateT = 0; this.vel.y = 0; if (this.isPlayer) this.g.fx.shake = Math.max(this.g.fx.shake, 0.12); }
+    this.pos.x = clamp(this.pos.x, -900, 900); this.pos.z = clamp(this.pos.z, -900, 900);
+  }
+  stepGround(dt, I) {
+    this.crouch = I.crouch && this.onGround;
+    const using = this.useT > 0;
+    let speed = this.crouch ? 3.0 : I.sprint && I.mz > 0 && !this.g.isAiming(this) ? 8.4 : 6.0;
+    if (this.inWater) speed *= 0.6; if (using || this.reloadT > 0) speed *= 0.7; if (this.g.isAiming(this)) speed *= 0.7;
+    const f = new V3(Math.sin(this.yaw), 0, Math.cos(this.yaw)), r = new V3(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
+    const wish = f.multiplyScalar(I.mz).addScaledVector(r, I.mx); if (wish.lengthSq() > 1) wish.normalize();
+    const acc = this.onGround ? 14 : 4;
+    this.vel.x += (wish.x * speed - this.vel.x) * Math.min(1, dt * acc); this.vel.z += (wish.z * speed - this.vel.z) * Math.min(1, dt * acc);
+    if (I.jump && this.onGround && !this.crouch) { this.vel.y = 7.6; this.onGround = false; }
+    moveBody(this, dt, true);
+    this.sprinting = speed > 8;
+  }
+  syncModel(dt) {
+    const c = this.char, I = this.intent, I2 = I;
+    c.root.position.copy(this.pos);
+    const hsp = Math.hypot(this.vel.x, this.vel.z);
+    // facing
+    const aiming = this.g.isAiming(this) || this.g.time - this.lastShot < 2.5 || this.swingT > 0 || this.useT > 0 || this.isPlayer && this.g.buildMode;
+    let target = this.bodyYaw;
+    if (this.state === 'freefall' || this.state === 'glide' || this.state === 'bus') target = this.yaw;
+    else if (!this.isPlayer || aiming) target = this.yaw; else if (hsp > 0.5) target = Math.atan2(this.vel.x, this.vel.z);
+    if (this.state === 'dead') target = this.bodyYaw;
+    this.bodyYaw += angDiff(this.bodyYaw, target) * Math.min(1, dt * 12);
+    c.root.rotation.y = this.bodyYaw;
+    // item model
+    const it = this.alive ? this.held() : null; const key = it ? it.kind + it.id + (it.rarity || '') : '';
+    if (key !== this.heldKey) {
+      this.heldKey = key; while (c.weaponMount.children.length) c.weaponMount.remove(c.weaponMount.children[0]);
+      if (it && !(it.kind === 'consumable')) { const m = heldModel(it); c.weaponMount.add(m); this.muzzleObj = m; c.weaponMount.position.set(0, -0.02, 0.0); c.weaponMount.rotation.set(Math.PI / 2, 0, 0); }
+      else if (it) { const m = heldModel(it); m.scale.setScalar(1.3); c.weaponMount.add(m); this.muzzleObj = null; c.weaponMount.rotation.set(0, 0, 0); c.weaponMount.position.set(0, -0.05, 0.1); }
+    }
+    const lv = Math.sin(this.bodyYaw) * this.vel.x + Math.cos(this.bodyYaw) * this.vel.z, ls = -Math.cos(this.bodyYaw) * this.vel.x + Math.sin(this.bodyYaw) * this.vel.z;
+    let mode = 'ground';
+    if (this.state === 'dead') mode = 'dead'; else if (this.state === 'freefall') mode = 'skydive'; else if (this.state === 'glide') mode = 'glide'; else if (this.state === 'bus') mode = 'bus';
+    else if (this.emoteT > 0 && hsp < 0.5) mode = 'emote';
+    const wtype = it ? (it.kind === 'weapon' ? it.id : 'consumable') : null;
+    const swing = this.swingT > 0 ? this.swingT : (this.g.buildSwing && this.isPlayer ? this.g.buildSwing : 0);
+    animateChar(c, {
+      mode, speed: Math.min(1.3, hsp / 6.5), back: lv < -0.5, strafe: Math.abs(ls) > Math.abs(lv) ? Math.sign(ls) : 0, onGround: this.onGround || this.state !== 'ground', crouch: this.crouch,
+      holding: !!it && this.state === 'ground', weapon: this.isPlayer && this.g.buildMode ? 'build' : wtype, aimPitch: this.pitch, aiming: this.g.isAiming(this), firing: this.g.time - this.lastShot < 0.4,
+      swing, dive: this.pitch < -0.5 ? 1 : 0, bank: clamp(angDiff(this.bodyYaw, this.yaw) * -2, -1, 1) * 0 + (this.state === 'glide' ? clamp(ls * -0.05, -1, 1) : 0),
+    }, dt);
+    if (this.emoteT > 0) this.emoteT -= dt;
+    c.root.visible = this.state !== 'bus' && this.state !== 'lobby' && (this.alive || this.deadTimer < 8);
+    if (this.isPlayer && this.g.firstFade) c.root.visible = c.root.visible;
+  }
+  muzzleWorld(out = new V3()) {
+    if (this.muzzleObj && this.muzzleObj.userData.muzzle) { this.char.root.updateMatrixWorld(true); return this.muzzleObj.localToWorld(out.copy(this.muzzleObj.userData.muzzle)); }
+    return out.set(this.pos.x, this.pos.y + 1.4, this.pos.z);
+  }
+}
+
+// =================================================================== BOT AI
+export class BotBrain {
+  constructor(f, g) {
+    this.f = f; this.g = g; this.tThink = Math.random() * 0.4; this.target = null; this.seen = false; this.lastSeen = -9; this.loot = null; this.goal = null; this.goalT = 0;
+    this.stuckT = 0; this.lastP = new V3(); this.chkT = 0; this.sideT = 0; this.sideDir = 1; this.strafe = 1; this.strafeT = 0; this.react = 0;
+    this.skill = rr(0.35, 0.95); this.err = { y: 0, p: 0 }; this.dropTarget = null; this.jumpAt = 0; this.aimY = 0; this.aimP = 0; this.healT = 0;
+  }
+  provoked(att) { if (!this.target || !this.seen) { const d = att.pos.distanceTo(this.f.pos); if (d < 120 && att.alive) { this.target = att; this.react = 0.4 + (1 - this.skill) * 0.5; } } }
+  sense() {
+    const f = this.f, g = this.g, eye = f.eye(), range = 85;
+    let best = null, bd = 1e9; const tp = new V3();
+    for (const o of g.fighters) {
+      if (o === f || !o.alive || o.state === 'bus' || o.state === 'lobby') continue;
+      const d = o.pos.distanceTo(f.pos); if (d > range || d > bd) continue;
+      tp.set(o.pos.x, o.pos.y + 1.2, o.pos.z); if (!lineClear(eye.x, eye.y, eye.z, tp.x, tp.y, tp.z)) continue; best = o; bd = d;
+    }
+    if (best) { if (!this.seen || best !== this.target) this.react = 0.25 + (1 - this.skill) * 0.7; this.target = best; this.seen = true; this.lastSeen = g.time; }
+    else { this.seen = false; if (this.target && g.time - this.lastSeen > 4) this.target = null; }
+    // loot
+    if (!this.seen) {
+      const needGun = !f.hasGun(), st = f.gunStats();
+      const ammoLow = f.hasGun() && Object.values(f.ammo).every((a) => a < 20);
+      const hurt = f.health < 70 && f.findConsumable((c) => c.heal) < 0, noShield = f.shield < 20 && f.findConsumable((c) => c.shield) < 0;
+      this.loot = g.findLootFor(f, needGun ? 140 : 70, { needGun, ammoLow, hurt, noShield });
+    }
+  }
+  steer(I, dt, x, z, sprint) {
+    const f = this.f, want = Math.atan2(x - f.pos.x, z - f.pos.z);
+    I.yaw = f.yaw + clamp(angDiff(f.yaw, want), -7 * dt, 7 * dt); I.mz = 1; I.sprint = sprint;
+    const ax = f.pos.x + Math.sin(I.yaw) * 4, az = f.pos.z + Math.cos(I.yaw) * 4;
+    if (heightAt(ax, az) < WATER_Y - 0.5 && heightAt(f.pos.x, f.pos.z) > WATER_Y) { I.yaw += 1.6 * this.sideDir; }
+  }
+  think(dt) {
+    const f = this.f, g = this.g, I = f.intent, now = g.time;
+    I.mx = 0; I.mz = 0; I.jump = false; I.sprint = false; I.crouch = false; I.fire = false; I.use = false;
+    if (f.state === 'freefall' || f.state === 'glide') {
+      const t = this.dropTarget || { x: 0, z: 0 }, want = Math.atan2(t.x - f.pos.x, t.z - f.pos.z);
+      I.yaw = want; I.mz = 1; I.pitch = f.state === 'freefall' ? (Math.hypot(t.x - f.pos.x, t.z - f.pos.z) > 120 ? -0.2 : 0.4) : -0.15; I.jump = f.state === 'freefall' && f.pos.y < 130;
+      return;
+    }
+    if (f.state !== 'ground') return;
+    this.tThink -= dt; if (this.tThink <= 0) { this.tThink = 0.3 + Math.random() * 0.12; this.sense(); }
+    if (this.target && (!this.target.alive || this.target.state === 'bus')) this.target = null;
+    this.chkT -= dt;
+    if (this.chkT <= 0) { this.chkT = 0.4; const moved = f.pos.distanceTo(this.lastP); this.lastP.copy(f.pos); if (moved < 0.35 && f.intent.mz !== 0 && !f.useT) this.stuckT += 0.4; else this.stuckT = Math.max(0, this.stuckT - 0.4); if (this.stuckT > 0.35 && this.sideT <= 0) { this.sideT = 0.9; this.sideDir = Math.random() < 0.5 ? -1 : 1; } if (this.stuckT > 3) { this.goal = null; this.stuckT = 0; } }
+    if (this.sideT > 0) { this.sideT -= dt; I.mx = this.sideDir; I.jump = Math.random() < 0.06 || f.onGround && this.sideT > 0.5; }
+    const storm = g.storm, outside = storm.active && storm.dist(f.pos.x, f.pos.z) > 0;
+    const hasGun = f.hasGun();
+    if (this.target && this.seen && (hasGun || f.pos.distanceTo(this.target.pos) < 40)) {
+      // ---- combat ----
+      const tg = this.target, d = f.pos.distanceTo(tg.pos), eye = f.eye();
+      if (hasGun) { f.selectBest(d); } else f.select(0);
+      const st = f.gunStats();
+      this.err.y += (Math.random() - 0.5) * 0.02 * dt * 60 * (1.2 - this.skill); this.err.y *= 0.96; this.err.p += (Math.random() - 0.5) * 0.015 * dt * 60 * (1.2 - this.skill); this.err.p *= 0.96;
+      const dx = tg.pos.x - f.pos.x, dz = tg.pos.z - f.pos.z, dy = tg.pos.y + 1.25 + (tg.crouch ? -0.3 : 0) - eye.y;
+      const wantYaw = Math.atan2(dx, dz) + this.err.y * (1 + d / 60), wantPitch = Math.atan2(dy, Math.hypot(dx, dz)) + this.err.p * (1 + d / 60);
+      const turn = (5 + 5 * this.skill) * dt;
+      const ey = angDiff(f.yaw, wantYaw); I.yaw = f.yaw + clamp(ey, -turn, turn); I.pitch = f.pitch + clamp(wantPitch - f.pitch, -turn, turn);
+      this.react -= dt;
+      this.strafeT -= dt; if (this.strafeT <= 0) { this.strafeT = rr(0.6, 1.8); this.strafe = Math.random() < 0.5 ? -1 : 1; }
+      const ideal = st && st.id !== 'shotgun' ? (st.range > 200 ? 40 : 28) : 8;
+      if (hasGun) { if (d > ideal + 10) { I.mz = 1; I.sprint = d > 55; } else if (d < ideal - 8) I.mz = -0.6; I.mx = this.sideT > 0 ? I.mx : this.strafe * 0.8; if (Math.random() < dt * 0.4 && f.onGround) I.jump = true; }
+      else { I.mz = d > 2.2 ? 1 : 0; I.sprint = true; f.select(0); }
+      if (this.react <= 0 && Math.abs(ey) < 0.07 + 0.03 * (1 - this.skill)) {
+        if (hasGun && st) { if (f.held().mag > 0 || f.ammo[st.ammo] > 0) I.fire = true; }
+        else if (d < 2.6) I.fire = true;
+      }
+      if (hasGun && st && f.held().mag <= 0 && f.ammo[st.ammo] <= 0) f.selectBest(d);
+      return;
+    }
+    if (f.held() && f.held().kind === 'weapon' && f.hasGun() && f.held().id === 'pickaxe') f.selectBest(40);
+    // ---- heal ----
+    if (!this.seen && !outside) {
+      if (f.useT > 0) { I.use = true; return; }
+      let hi = -1;
+      if (f.health < 60) hi = f.findConsumable((c) => c.heal && f.health < c.hpMax && (f.health < 40 || c.heal <= 15));
+      if (hi < 0 && f.shield < 40) hi = f.findConsumable((c) => c.shield && f.shield < c.shMax);
+      if (hi < 0 && f.health < 75) hi = f.findConsumable((c) => c.heal && !c.shield);
+      if (hi >= 0) { f.select(hi); I.use = true; return; }
+    }
+    // ---- loot / roam ----
+    let tx, tz, sprint = false;
+    if (outside) { tx = storm.cx + Math.sin(f.id) * storm.r * 0.4; tz = storm.cz + Math.cos(f.id) * storm.r * 0.4; sprint = true; this.loot = null; }
+    else if (this.loot) {
+      const L = this.loot; tx = L.x; tz = L.z; sprint = true;
+      const d = Math.hypot(tx - f.pos.x, tz - f.pos.z);
+      if (d < (L.chest ? 2.0 : 1.5) && Math.abs(L.y - f.pos.y) < 3) { if (L.chest) g.openChest(L.chest, f); else g.pickupItem(f, L.li); this.loot = null; this.tThink = 0; }
+    } else {
+      this.goalT -= dt;
+      if (!this.goal || this.goalT <= 0 || Math.hypot(this.goal.x - f.pos.x, this.goal.z - f.pos.z) < 6) {
+        const sc = storm.active ? storm : { cx: 0, cz: 0, r: 380 };
+        if (Math.random() < 0.5) { const p = POIS[Math.floor(Math.random() * POIS.length)]; this.goal = { x: p.x + rr(-25, 25), z: p.z + rr(-25, 25) }; }
+        else { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * sc.r * 0.8; this.goal = { x: sc.cx + Math.cos(a) * d, z: sc.cz + Math.sin(a) * d }; }
+        if (storm.active && storm.dist(this.goal.x, this.goal.z) > 0) this.goal = { x: storm.cx + rr(-1, 1) * storm.r * 0.5, z: storm.cz + rr(-1, 1) * storm.r * 0.5 };
+        this.goalT = rr(8, 20);
+      }
+      tx = this.goal.x; tz = this.goal.z;
+    }
+    if (f.inWater) { tx = 0; tz = 0; }
+    this.steer(I, dt, tx, tz, sprint);
+    I.pitch = 0;
+  }
+}

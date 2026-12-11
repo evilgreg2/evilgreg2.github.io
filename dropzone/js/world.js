@@ -1,0 +1,260 @@
+// World: sky, terrain, water, vegetation, materials, POIs, dynamic lamp lights and ambient effects.
+import * as THREE from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { makeTextures } from './textures.js';
+import { heightAt, POIS, roadDist, MAP_R, WATER_Y, slopeAt } from './terrain.js';
+import { trees as treeHash, addBox } from './physics.js';
+import { buildPOIs } from './structures.js';
+import { srand, fbm, smoothstep, clamp, lerp, rr } from './util.js';
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+export const SUN_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 38), THREE.MathUtils.degToRad(150));
+
+export class World {
+  constructor(scene, renderer, quality) {
+    this.scene = scene; this.renderer = renderer; this.quality = quality;
+    this.group = new THREE.Group(); scene.add(this.group);
+    this.lamps = []; this.chestSpawns = []; this.lootSpawns = []; this.torches = []; this.steam = []; this.crystals = [];
+    this.treeObjs = []; this.time = 0; this.lampTimer = 0;
+  }
+
+  async build(progress = () => {}) {
+    const T = (this.T = makeTextures());
+    this.makeMaterials(T); progress('Painting the sky', 0.08); await tick();
+    this.makeSky(); progress('Raising the island', 0.18); await tick();
+    this.makeTerrain(T); progress('Filling the ocean', 0.34); await tick();
+    this.makeWater(T); this.makeClouds(T); progress('Planting forests', 0.44); await tick();
+    this.makeVegetation(); progress('Building towns and landmarks', 0.6); await tick();
+    buildPOIs(this); progress('Finishing touches', 0.92); await tick();
+    this.makeLampLights();
+    progress('Ready', 1);
+  }
+
+  // ------------------------------------------------------------ materials
+  makeMaterials(T) {
+    const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.02, envMapIntensity: 0.45, ...o });
+    const m = (this.mats = {});
+    m.wood = std({ map: T.wood }); m.woodDark = std({ map: T.woodDark });
+    m.woodBlue = std({ map: T.wood, color: 0x8fb8d8 }); m.woodCream = std({ map: T.wood, color: 0xf2e6c4 });
+    m.woodGreen = std({ map: T.wood, color: 0x8fc79a }); m.woodRed = std({ map: T.wood, color: 0xc4574a });
+    m.stone = std({ map: T.stone }); m.brick = std({ map: T.brick }); m.concrete = std({ map: T.concrete });
+    m.roof = std({ map: T.roof, roughness: 0.75 }); m.roofDark = std({ map: T.roof, color: 0x6a6a7a });
+    m.metal = std({ map: T.metal, roughness: 0.5, metalness: 0.5 }); m.plate = std({ map: T.plate, roughness: 0.45, metalness: 0.6 });
+    m.facade = std({ map: T.facade, emissiveMap: T.facadeEm, emissive: 0xffffff, emissiveIntensity: 0.85, roughness: 0.4, metalness: 0.3 });
+    m.glass = new THREE.MeshStandardMaterial({ color: 0x9fd2ff, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.2, envMapIntensity: 1.4, depthWrite: false });
+    m.dark = std({ color: 0x2a2c31, roughness: 0.5, metalness: 0.5 });
+    m.asphalt = std({ map: T.concrete, color: 0x3a3c44, roughness: 0.9 }); m.lineY = std({ color: 0xffd23a, emissive: 0xffa800, emissiveIntensity: 0.6 });
+    m.snow = std({ color: 0xf4f8ff, roughness: 0.6 }); m.silo = std({ map: T.metal, color: 0xd8dde4, metalness: 0.5, roughness: 0.4 });
+    m.hay = std({ map: T.crop, color: 0xe8c060 }); m.fabric = std({ color: 0xc8553c, side: THREE.DoubleSide });
+    m.bannerRed = std({ color: 0xb02828, side: THREE.DoubleSide, emissive: 0x300000 });
+    const cont = (c) => std({ map: T.container, color: c, roughness: 0.5, metalness: 0.5 });
+    m.cRed = cont(0xc23b2e); m.cBlue = cont(0x2e6fc2); m.cOrange = cont(0xe38a22); m.cGreen = cont(0x3a9a52); m.cYellow = cont(0xe0c02a); m.cWhite = cont(0xe8eef2);
+    m.cranes = std({ color: 0xe0a21c, roughness: 0.45, metalness: 0.5 });
+    m.fire = new THREE.MeshStandardMaterial({ color: 0xff9a30, emissive: 0xff7a10, emissiveIntensity: 3 });
+    m.neonPink = new THREE.MeshStandardMaterial({ color: 0xff3df0, emissive: 0xff3df0, emissiveIntensity: 3.2 });
+    m.neonCyan = new THREE.MeshStandardMaterial({ color: 0x19f0ff, emissive: 0x19f0ff, emissiveIntensity: 3.2 });
+    m.neonGreen = new THREE.MeshStandardMaterial({ color: 0x66ff99, emissive: 0x44ff88, emissiveIntensity: 3 });
+    m.waterGlow = new THREE.MeshStandardMaterial({ color: 0x3aa8e0, emissive: 0x1a78c0, emissiveIntensity: 0.8, roughness: 0.1, metalness: 0.2 });
+    m.core = new THREE.MeshStandardMaterial({ color: 0x66ff99, emissive: 0x33ff77, emissiveIntensity: 3.5, roughness: 0.2, transparent: true, opacity: 0.92 });
+    m.ore = std({ color: 0x8a7a6a, roughness: 0.95 }); m.dirtPile = std({ color: 0xb06a30, roughness: 1 });
+    m.cropMat = std({ map: T.crop.clone(), color: 0xffffff }); m.cropMat.map.needsUpdate = true;
+    const lamps = new Map();
+    m.lampFor = (c) => { let x = lamps.get(c); if (!x) lamps.set(c, (x = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 3.2 }))); return x; };
+  }
+  addDeco(mat, geo, x, y, z, rotY = 0, receive = true) {
+    const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.y = rotY; o.castShadow = true; o.receiveShadow = receive; this.group.add(o); return o;
+  }
+  addCrystal(x, y, z, h, color, core) {
+    const key = 'cry' + color; this.mats[key] = this.mats[key] || new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 2.4, roughness: 0.12, metalness: 0.2, transparent: true, opacity: 0.95 });
+    const mat = this.mats[key]; if (!this.crystals.includes(mat)) this.crystals.push(mat);
+    const grp = new THREE.Group(); grp.position.set(x, y - 0.3, z); grp.rotation.set(rr(-0.15, 0.15), srand() * 6, rr(-0.15, 0.15));
+    for (let i = 0; i < 3; i++) {
+      const hh = i === 0 ? h : h * (0.4 + srand() * 0.3), g = new THREE.OctahedronGeometry(1, 0); g.scale(hh * 0.28, hh, hh * 0.28);
+      const o = new THREE.Mesh(g, mat); o.position.set(i === 0 ? 0 : (srand() - 0.5) * h * 0.5, hh * 0.9, i === 0 ? 0 : (srand() - 0.5) * h * 0.5); o.rotation.set((srand() - 0.5) * 0.5, 0, (srand() - 0.5) * 0.5); o.castShadow = true; grp.add(o);
+    }
+    this.group.add(grp);
+    addBox(x - h * 0.16, y - 0.3, z - h * 0.16, x + h * 0.16, y + h * 1.2, z + h * 0.16);
+    if (h > 2.6) this.lamps.push({ x, y: y + h * 0.6, z, color });
+  }
+
+  // ------------------------------------------------------------ sky
+  makeSky() {
+    const sky = new Sky(); sky.scale.setScalar(6000);
+    const u = sky.material.uniforms;
+    u.turbidity.value = 3.2; u.rayleigh.value = 1.35; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.82;
+    u.sunPosition.value.copy(SUN_DIR);
+    this.scene.add(sky); this.sky = sky;
+    const envScene = new THREE.Scene(); const sk2 = new Sky(); sk2.scale.setScalar(6000); Object.keys(u).forEach((k) => { sk2.material.uniforms[k].value = u[k].value; }); envScene.add(sk2);
+    const pm = new THREE.PMREMGenerator(this.renderer); this.scene.environment = pm.fromScene(envScene, 0, 0.1, 8000).texture; pm.dispose();
+    this.scene.fog = new THREE.FogExp2(0xb9d3e8, 0.00052);
+  }
+
+  // ------------------------------------------------------------ terrain
+  makeTerrain(T) {
+    const S = 1500, N = 300, step = S / N, V = N + 1;
+    const hs = new Float32Array(V * V);
+    for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) hs[j * V + i] = heightAt(-S / 2 + i * step, -S / 2 + j * step);
+    const pos = new Float32Array(V * V * 3), nor = new Float32Array(V * V * 3), col = new Float32Array(V * V * 3), uv = new Float32Array(V * V * 2);
+    const c = new THREE.Color(), tmp = new THREE.Color();
+    const setC = (r, g, b) => c.setRGB(r, g, b, THREE.SRGBColorSpace);
+    for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
+      const x = -S / 2 + i * step, z = -S / 2 + j * step, h = hs[j * V + i], k = j * V + i;
+      const hl = hs[j * V + Math.max(0, i - 1)], hr = hs[j * V + Math.min(N, i + 1)], hu = hs[Math.max(0, j - 1) * V + i], hd = hs[Math.min(N, j + 1) * V + i];
+      const nx = hl - hr, nz = hu - hd, ny = 2 * step, nl = Math.hypot(nx, ny, nz);
+      pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; nor[k * 3] = nx / nl; nor[k * 3 + 1] = ny / nl; nor[k * 3 + 2] = nz / nl;
+      uv[k * 2] = x / 14; uv[k * 2 + 1] = z / 14;
+      const slope = Math.hypot(nx, nz) / ny;
+      // base grass
+      const n1 = fbm(x * 0.012, z * 0.012, 3), n2 = fbm(x * 0.05 + 9, z * 0.05, 2);
+      let r = lerp(0.27, 0.43, n1), g = lerp(0.5, 0.62, n1) - n2 * 0.05, b = lerp(0.17, 0.2, n1);
+      const dry = smoothstep(0.55, 0.75, fbm(x * 0.006 + 3, z * 0.006 + 8, 3));
+      r = lerp(r, 0.62, dry * 0.5); g = lerp(g, 0.6, dry * 0.4); b = lerp(b, 0.28, dry * 0.4);
+      // sand
+      const sand = 1 - smoothstep(1.2, 3.4, h + n2 * 1.0);
+      r = lerp(r, 0.84, sand); g = lerp(g, 0.77, sand); b = lerp(b, 0.56, sand);
+      if (h < 0.2) { const w = smoothstep(0.2, -1.4, h); r = lerp(r, 0.6, w); g = lerp(g, 0.62, w); b = lerp(b, 0.56, w); }
+      // rock & snow
+      const rock = smoothstep(0.62, 1.05, slope); r = lerp(r, 0.46, rock); g = lerp(g, 0.43, rock); b = lerp(b, 0.4, rock);
+      const snow = smoothstep(40, 52, h + n2 * 6) * (1 - rock * 0.55); r = lerp(r, 0.95, snow); g = lerp(g, 0.97, snow); b = lerp(b, 1.0, snow);
+      // roads and pads
+      const rd = roadDist(x, z), road = (1 - smoothstep(2.2, 4.4, rd)) * (h > 0.5 ? 1 : 0) * (1 - snow * 0.3);
+      r = lerp(r, 0.66, road * 0.8); g = lerp(g, 0.56, road * 0.8); b = lerp(b, 0.4, road * 0.8);
+      for (const p of POIS) {
+        const d = Math.hypot(x - p.x, z - p.z), w = 1 - smoothstep(p.flatR * 0.85, p.flatR + p.fall * 0.5, d);
+        if (w > 0) { r = lerp(r, p.pad[0], w * 0.92); g = lerp(g, p.pad[1], w * 0.92); b = lerp(b, p.pad[2], w * 0.92); }
+      }
+      setC(r, g, b); col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
+    }
+    const idx = new Uint32Array(N * N * 6); let q = 0;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * V + i, b = a + 1, cc = a + V, d = cc + 1; idx[q++] = a; idx[q++] = cc; idx[q++] = b; idx[q++] = b; idx[q++] = cc; idx[q++] = d; }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+    const mat = new THREE.MeshStandardMaterial({ map: T.ground, bumpMap: T.groundBump, bumpScale: 1.6, vertexColors: true, roughness: 0.96, metalness: 0, envMapIntensity: 0.35 });
+    const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; this.group.add(mesh); this.terrain = mesh; this.terrainHeights = { hs, N, S };
+  }
+
+  makeWater(T) {
+    const n = T.waterN; n.repeat.set(260, 260);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x1b86b4, roughness: 0.05, metalness: 0.05, transparent: true, opacity: 0.78, normalMap: n, normalScale: new THREE.Vector2(0.7, 0.7), envMapIntensity: 1.6 });
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), mat); w.rotation.x = -Math.PI / 2; w.position.y = WATER_Y; w.receiveShadow = false; this.group.add(w); this.water = w;
+  }
+
+  makeClouds(T) {
+    this.clouds = [];
+    for (let i = 0; i < 46; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.cloud, transparent: true, opacity: 0.78, depthWrite: false, fog: false }));
+      const a = srand() * 6.28, d = 150 + srand() * 1100; s.position.set(Math.cos(a) * d, 300 + srand() * 140, Math.sin(a) * d);
+      const k = 180 + srand() * 260; s.scale.set(k, k * 0.42, 1); this.group.add(s); this.clouds.push(s);
+    }
+  }
+
+  // ------------------------------------------------------------ vegetation
+  makeVegetation() {
+    const col = (geo, hex) => { const g = geo.index ? geo.toNonIndexed() : geo; const n = g.attributes.position.count, a = new Float32Array(n * 3), c = new THREE.Color(hex); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
+    const mv = (g, x, y, z) => { g.translate(x, y, z); return g; };
+    // pine
+    const pine = mergeGeometries([
+      col(mv(new THREE.CylinderGeometry(0.16, 0.26, 2.4, 7), 0, 1.2, 0), 0x5b3d24),
+      col(mv(new THREE.ConeGeometry(2.0, 3.4, 9), 0, 3.2, 0), 0x2c6a3a), col(mv(new THREE.ConeGeometry(1.55, 3.0, 9), 0, 5.0, 0), 0x347a42), col(mv(new THREE.ConeGeometry(1.05, 2.6, 9), 0, 6.8, 0), 0x3f8a4c),
+    ]);
+    const oakParts = [col(mv(new THREE.CylinderGeometry(0.22, 0.36, 3.2, 7), 0, 1.6, 0), 0x6a4a2c)];
+    for (const [x, y, z, r, c] of [[0, 4.6, 0, 2.3, 0x4f9a3c], [1.3, 3.9, 0.6, 1.6, 0x5aa844], [-1.2, 4.0, -0.7, 1.7, 0x469035], [0.2, 5.8, 0.2, 1.5, 0x63b04a]]) { const g = new THREE.IcosahedronGeometry(r, 1); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + (fbm(p.getX(i) * 3 + x, p.getZ(i) * 3 + z, 2) - 0.5) * 0.35; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.9, p.getZ(i) * k); } oakParts.push(col(mv(g, x, y, z), c)); }
+    const oak = mergeGeometries(oakParts);
+    const palmParts = [];
+    for (let i = 0; i < 5; i++) { const g = new THREE.CylinderGeometry(0.17 - i * 0.012, 0.2 - i * 0.012, 1.4, 6); g.rotateZ(0.05 * i); palmParts.push(col(mv(g, Math.sin(i * 0.22) * 0.3 * i * 0.4, 0.7 + i * 1.35, 0), 0x8a6a42)); }
+    for (let i = 0; i < 8; i++) { const g = new THREE.BoxGeometry(0.7, 0.05, 3.2); g.translate(0, 0, 1.6); g.rotateX(0.35); g.rotateY((i / 8) * 6.28); palmParts.push(col(mv(g, 0.9, 6.8, 0), i % 2 ? 0x3f9a3a : 0x4cae44)); }
+    const palm = mergeGeometries(palmParts);
+    const rg = new THREE.IcosahedronGeometry(1, 1); { const p = rg.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.8 + fbm(p.getX(i) * 2.5 + 3, p.getZ(i) * 2.5 + p.getY(i) * 2, 2) * 0.5; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.8, p.getZ(i) * k); } }
+    const rock = col(rg, 0x8a8a86);
+    const mk = (geo, max, rough = 0.9) => { const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, flatShading: geo === rock, envMapIntensity: 0.4 }), max); im.castShadow = true; im.receiveShadow = true; im.count = 0; this.group.add(im); return im; };
+    const IM = { pine: mk(pine, 2200), oak: mk(oak, 1600), palm: mk(palm, 500), rock: mk(rock, 500) };
+    this.IM = IM; this.instData = { pine: [], oak: [], palm: [], rock: [] };
+    const dummy = new THREE.Object3D(), tint = new THREE.Color();
+    const place = (kind, x, z, y, s, hFrac, rad, hp, whiten = 0) => {
+      const im = IM[kind], i = im.count++; dummy.position.set(x, y - 0.15, z); dummy.rotation.set(0, srand() * 6.28, kind === 'rock' ? srand() * 0.3 : 0);
+      if (kind === 'rock') dummy.scale.set(s * (1 + srand() * 0.6), s * (0.8 + srand() * 0.7), s * (1 + srand() * 0.6)); else dummy.scale.setScalar(s);
+      dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix);
+      tint.setRGB(0.85 + srand() * 0.3, 0.85 + srand() * 0.3, 0.85 + srand() * 0.3); if (whiten) tint.lerp(new THREE.Color(1.8, 1.9, 2.0), whiten); im.setColorAt(i, tint);
+      const o = { kind: kind === 'rock' ? 'rock' : 'tree', type: kind, i, x, z, r: rad * s, y0: y - 0.5, y1: y + (kind === 'rock' ? 2.2 * s : 7 * s), alive: true, hp, hp0: hp, mat: dummy.matrix.clone(), x0: x - rad * s, x1: x + rad * s, z0: z - rad * s, z1: z + rad * s };
+      treeHash.insert(o); this.treeObjs.push(o); this.instData[kind].push(o);
+    };
+    const poiBlock = (x, z) => { for (const p of POIS) if (Math.hypot(x - p.x, z - p.z) < p.flatR + p.fall * 0.7) return true; return false; };
+    for (let gx = -MAP_R - 40; gx < MAP_R + 40; gx += 8.5) for (let gz = -MAP_R - 40; gz < MAP_R + 40; gz += 8.5) {
+      const x = gx + (srand() - 0.5) * 8, z = gz + (srand() - 0.5) * 8, h = heightAt(x, z);
+      if (h < 1.3 || poiBlock(x, z) || roadDist(x, z) < 5) continue;
+      const dens = fbm(x * 0.012 + 40, z * 0.012 + 11, 4); if (dens < 0.5 - (h < 6 ? 0.04 : 0) || srand() > (dens - 0.4) * 2.2) continue;
+      if (slopeAt(x, z) > 0.75) continue;
+      const white = smoothstep(34, 48, h);
+      if (h > 54) continue;
+      if (h < 4.4 && h > 1.3) { if (srand() < 0.75) place('palm', x, z, h, 0.8 + srand() * 0.5, 7, 0.4, 6); }
+      else if (h < 20 && srand() < 0.6) place('oak', x, z, h, 0.8 + srand() * 0.6, 6, 0.45, 6, 0);
+      else place('pine', x, z, h, 0.8 + srand() * 0.7, 8, 0.4, 6, white);
+    }
+    for (let k = 0; k < 520; k++) {
+      const a = srand() * 6.28, d = Math.sqrt(srand()) * (MAP_R + 20), x = Math.cos(a) * d, z = Math.sin(a) * d, h = heightAt(x, z);
+      if (h < -0.2 || poiBlock(x, z) || roadDist(x, z) < 6) continue; if (h < 3 && srand() < 0.5) continue;
+      const big = srand() < 0.2 ? 2.4 : 0.9 + srand() * 0.9; place('rock', x, z, h, big, 1, 1.1, big > 2 ? 18 : 10);
+    }
+    for (const im of Object.values(IM)) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+  }
+  killTree(o) {
+    o.alive = false; const im = this.IM[o.type]; const m = new THREE.Matrix4().makeScale(0, 0, 0); im.setMatrixAt(o.i, m); im.instanceMatrix.needsUpdate = true;
+  }
+  resetVegetation() {
+    for (const o of this.treeObjs) { o.alive = true; o.hp = o.hp0; this.IM[o.type].setMatrixAt(o.i, o.mat); }
+    for (const im of Object.values(this.IM)) im.instanceMatrix.needsUpdate = true;
+  }
+
+  // ------------------------------------------------------------ dynamic lighting
+  makeLampLights() {
+    this.lampLights = [];
+    for (let i = 0; i < 3; i++) { const l = new THREE.PointLight(0xffe2a8, 0, 22, 2); this.scene.add(l); this.lampLights.push({ l, t: 0 }); }
+  }
+  updateLampLights(px, py, pz, dt) {
+    this.lampTimer -= dt;
+    if (this.lampTimer <= 0) {
+      this.lampTimer = 0.25;
+      const near = [];
+      for (const lp of this.lamps) { const d = (lp.x - px) ** 2 + (lp.y - py) ** 2 + (lp.z - pz) ** 2; if (d < 1600) near.push([d, lp]); }
+      near.sort((a, b) => a[0] - b[0]);
+      this.lampLights.forEach((o, i) => { const e = near[i]; if (e) { o.target = e[1]; } else o.target = null; });
+    }
+    for (const o of this.lampLights) {
+      if (o.target) { if (o.l.intensity < 0.05) o.l.position.set(o.target.x, o.target.y, o.target.z); o.l.position.lerp(new THREE.Vector3(o.target.x, o.target.y, o.target.z), Math.min(1, dt * 6)); o.l.color.setHex(o.target.color); o.l.intensity += (14 - o.l.intensity) * Math.min(1, dt * 5); }
+      else o.l.intensity += (0 - o.l.intensity) * Math.min(1, dt * 5);
+    }
+  }
+
+  update(dt, camPos, fx) {
+    this.time += dt;
+    const n = this.T.waterN; n.offset.x += dt * 0.004; n.offset.y += dt * 0.0027;
+    if (this.windmill) this.windmill.rotation.z += dt * 0.6;
+    if (this.coreMesh) { this.coreMesh.rotation.y += dt * 0.7; this.coreMesh.rotation.x += dt * 0.4; this.mats.core.emissiveIntensity = 3 + Math.sin(this.time * 2.5) * 0.9; }
+    for (const c of this.crystals) c.emissiveIntensity = 2.2 + Math.sin(this.time * 1.7 + c.color.r * 9) * 0.6;
+    for (const c of this.clouds) { c.position.x += dt * 2.5; if (c.position.x > 1300) c.position.x = -1300; }
+    if (fx) {
+      for (const s of this.steam) { if (Math.abs(s.x - camPos.x) + Math.abs(s.z - camPos.z) < 420 && Math.random() < dt * 14) fx.smoke.emit(s.x + rr(-3, 3), s.y, s.z + rr(-3, 3), rr(-0.4, 0.4) + 1.2, rr(3, 5), rr(-0.4, 0.4), rr(5, 8), 5, 18, 0.95, 0.96, 0.98, 0.5, -0.1, 0.1); }
+      for (const t of this.torches) { const dx = t.x - camPos.x, dz = t.z - camPos.z; if (dx * dx + dz * dz < 6400 && Math.random() < dt * 40) { fx.add.emit(t.x + rr(-0.06, 0.06), t.y, t.z + rr(-0.06, 0.06), rr(-0.2, 0.2), rr(1.2, 2.4), rr(-0.2, 0.2), rr(0.4, 0.7), 0.5, 0.05, 3.2, 1.3, 0.25, 0.9, -0.2, 0.5); if (Math.random() < 0.15) fx.smoke.emit(t.x, t.y + 0.4, t.z, 0.2, 1.4, 0, 1.4, 0.4, 1.6, 0.2, 0.2, 0.2, 0.25, -0.1, 0.5); } }
+    }
+  }
+
+  // top-down map canvas
+  renderMap(px = 512) {
+    const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'), im = g.createImageData(px, px);
+    const R = 620;
+    for (let j = 0; j < px; j++) for (let i = 0; i < px; i++) {
+      const x = ((i + 0.5) / px * 2 - 1) * R, z = ((j + 0.5) / px * 2 - 1) * R, h = heightAt(x, z), k = (j * px + i) * 4;
+      let r, gg, b;
+      if (h < -0.5) { const d = clamp(-h / 14, 0, 1); r = 40 - d * 20; gg = 140 - d * 70; b = 190 - d * 60; }
+      else if (h < 2) { r = 222; gg = 205; b = 150; }
+      else if (h > 44) { r = 238; gg = 244; b = 250; }
+      else { const t = clamp(h / 40, 0, 1); r = 96 + t * 50; gg = 150 - t * 25; b = 70 + t * 40; }
+      const rd = roadDist(x, z); if (rd < 3 && h > 1) { r = 190; gg = 160; b = 110; }
+      for (const p of POIS) if (Math.hypot(x - p.x, z - p.z) < p.flatR) { r = r * 0.6 + p.pad[0] * 255 * 0.4; gg = gg * 0.6 + p.pad[1] * 255 * 0.4; b = b * 0.6 + p.pad[2] * 255 * 0.4; }
+      im.data[k] = r; im.data[k + 1] = gg; im.data[k + 2] = b; im.data[k + 3] = 255;
+    }
+    g.putImageData(im, 0, 0); return c;
+  }
+}
