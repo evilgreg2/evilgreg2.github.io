@@ -306,8 +306,20 @@ export function animateChar(c, s, dt) {
         const e = s.swing ? Math.sin(s.swing * Math.PI) : 0;
         T.rsx = -1.0 - e * 0.9; T.lsx = -0.7 - e * 0.5; T.rex = -0.9; T.lex = -0.9; T.rsz = 0.2; T.lsz = -0.2;
       } else if (s.weapon === 'consumable') {
-        T.rsx = -1.3; T.lsx = -1.1; T.rex = -1.5; T.lex = -1.4; T.rsz = 0.3; T.lsz = -0.3; T.headX = 0.05;
+        const u = s.using || 0, b = Math.sin(u * Math.PI * 7) * (u > 0 ? 0.12 : 0);
+        T.rsx = -1.3 - u * 0.7 + b; T.lsx = -1.1 - u * 0.5 - b; T.rex = -1.5 - u * 0.4; T.lex = -1.4 - u * 0.4; T.rsz = 0.3; T.lsz = -0.3;
+        T.headX = 0.05 - (u > 0 ? 0.28 * Math.sin(Math.min(1, u * 3) * Math.PI * 0.5) : 0); T.spineX += u * 0.05;
       }
+    }
+    // opening a chest: crouch, reach, then heave the lid up
+    if ((s.interact || 0) > 0 && mode === 'ground') {
+      const p = s.interact, reach = Math.min(1, p / 0.35), heave = p > 0.55 ? (p - 0.55) / 0.45 : 0;
+      T.hipsY -= 0.22 * reach; T.lhx -= 0.7 * reach; T.rhx -= 0.7 * reach; T.lkx += 1.2 * reach; T.rkx += 1.2 * reach;
+      T.spineX += 0.55 * reach - 0.25 * heave; T.headX = -0.3 * reach;
+      T.lsx = -1.1 - 0.5 * reach + heave * 0.9; T.rsx = T.lsx; T.lsz = -0.18; T.rsz = 0.18; T.lex = -0.5 + heave * 0.6; T.rex = T.lex;
+    } else if ((s.grab || 0) > 0 && mode === 'ground') {
+      const g = Math.sin(s.grab * Math.PI);
+      T.spineX += 0.35 * g; T.hipsY -= 0.1 * g; T.rsx = -0.9 * g - 0.2; T.rex = -0.3; T.lhx -= 0.3 * g; T.lkx += 0.5 * g;
     }
   }
   const k = 1 - Math.exp(-(mode === 'dead' ? 9 : 17) * dt);

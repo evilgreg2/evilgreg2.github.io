@@ -73,7 +73,7 @@ const rb = (w, h, d, r = 0.01) => new RoundedBoxGeometry(w, h, d, 2, r);
 const metal = (c = 0x2a2d33) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.38, metalness: 0.85 });
 export function weaponModel(id, rarity = 'common') {
   const g = new THREE.Group(), col = RARITY[rarity].color;
-  const body = metal(), dark = metal(0x14161a), acc = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.6, roughness: 0.4 });
+  const body = metal(), dark = metal(0x14161a), acc = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.88, roughness: 0.4 });
   const wood = new THREE.MeshStandardMaterial({ color: 0x6a4a2e, roughness: 0.7 });
   const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; g.add(m); return m; };
   const cyl = (r, l, mat, x, y, z) => add(new THREE.CylinderGeometry(r, r, l, 14), mat, x, y, z, Math.PI / 2);
@@ -129,7 +129,7 @@ export function weaponModel(id, rarity = 'common') {
       cyl(0.017, 0.85, dark, 0, 0.065, 0.78);
       add(rb(0.05, 0.1, 0.3, 0.01), wood, 0, 0.0, -0.3, 0.1);
       cyl(0.034, 0.3, dark, 0, 0.17, 0.12);
-      add(new THREE.CylinderGeometry(0.038, 0.038, 0.02, 14), new THREE.MeshStandardMaterial({ color: 0x66ccff, emissive: 0x2288ff, emissiveIntensity: 1.2, metalness: 1, roughness: 0.1 }), 0, 0.17, 0.28, Math.PI / 2);
+      add(new THREE.CylinderGeometry(0.038, 0.038, 0.02, 14), new THREE.MeshStandardMaterial({ color: 0x66ccff, emissive: 0x2288ff, emissiveIntensity: 0.66, metalness: 1, roughness: 0.1 }), 0, 0.17, 0.28, Math.PI / 2);
       add(rb(0.07, 0.016, 0.48, 0.005), acc, 0, 0.11, 0.1);
       add(rb(0.02, 0.1, 0.02), dark, 0.03, -0.06, 0.55, 0, 0, 0.5);
       muzzle = 1.22; break;
@@ -141,7 +141,7 @@ export function weaponModel(id, rarity = 'common') {
       add(rb(0.05, 0.14, 0.06, 0.015), dark, 0, -0.04, 0.1);
       add(rb(0.05, 0.1, 0.06, 0.015), dark, 0, -0.03, -0.1, -0.2);
       cyl(0.098, 0.06, acc, 0, 0.08, 0.45);
-      add(new THREE.ConeGeometry(0.07, 0.2, 10), new THREE.MeshStandardMaterial({ color: 0xff7a1a, emissive: 0xff5a0a, emissiveIntensity: 1.8 }), 0, 0.08, 0.86, Math.PI / 2);
+      add(new THREE.ConeGeometry(0.07, 0.2, 10), new THREE.MeshStandardMaterial({ color: 0xff7a1a, emissive: 0xff5a0a, emissiveIntensity: 0.99 }), 0, 0.08, 0.86, Math.PI / 2);
       muzzle = 0.95; break;
     }
   }
@@ -152,7 +152,7 @@ export function weaponModel(id, rarity = 'common') {
 export function consumableModel(id) {
   const c = CONSUMABLES[id], g = new THREE.Group();
   const m = (geo, mat, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
-  const glow = new THREE.MeshStandardMaterial({ color: c.glow, emissive: c.glow, emissiveIntensity: 2.2, roughness: 0.3 });
+  const glow = new THREE.MeshStandardMaterial({ color: c.glow, emissive: c.glow, emissiveIntensity: 1.21, roughness: 0.3 });
   if (id === 'bandage') {
     const r = m(new THREE.TorusGeometry(0.1, 0.05, 10, 20), new THREE.MeshStandardMaterial({ color: 0xf4f0e6, roughness: 0.9 })); r.rotation.x = Math.PI / 2;
     m(new THREE.CylinderGeometry(0.07, 0.07, 0.1, 14), glow);
@@ -162,7 +162,7 @@ export function consumableModel(id) {
     m(new THREE.BoxGeometry(0.12, 0.05, 0.1), new THREE.MeshStandardMaterial({ color: 0x888888 }), 0, 0.14, 0);
   } else {
     const s = id === 'big' ? 1.25 : 0.9;
-    const fl = m(new THREE.SphereGeometry(0.15 * s, 18, 14), new THREE.MeshStandardMaterial({ color: c.glow, emissive: c.glow, emissiveIntensity: 1.6, transparent: true, opacity: 0.85, roughness: 0.15 }));
+    const fl = m(new THREE.SphereGeometry(0.15 * s, 18, 14), new THREE.MeshStandardMaterial({ color: c.glow, emissive: c.glow, emissiveIntensity: 0.88, transparent: true, opacity: 0.85, roughness: 0.15 }));
     m(new THREE.CylinderGeometry(0.05 * s, 0.06 * s, 0.14 * s, 12), new THREE.MeshStandardMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.6, roughness: 0.1 }), 0, 0.2 * s, 0);
     m(new THREE.CylinderGeometry(0.06 * s, 0.06 * s, 0.05 * s, 12), new THREE.MeshStandardMaterial({ color: 0x555555, metalness: 0.8, roughness: 0.4 }), 0, 0.3 * s, 0);
   }
@@ -172,7 +172,7 @@ export function ammoModel(id) {
   const g = new THREE.Group(), c = AMMO[id].color;
   const box = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.2, 0.2, 2, 0.03), new THREE.MeshStandardMaterial({ color: 0x3b3f2e, roughness: 0.6, metalness: 0.3 }));
   box.castShadow = true; g.add(box);
-  const lid = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.04, 0.21), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.5 }));
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.04, 0.21), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.83 }));
   lid.position.y = 0.1; g.add(lid);
   for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.09, 8), new THREE.MeshStandardMaterial({ color: 0xd4a84a, metalness: 0.9, roughness: 0.3 })); b.position.set(-0.08 + i * 0.08, 0.13, 0); g.add(b); }
   return g;

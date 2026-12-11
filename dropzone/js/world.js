@@ -51,22 +51,22 @@ export class World {
     const cont = (c) => std({ map: T.container, color: c, roughness: 0.5, metalness: 0.5 });
     m.cRed = cont(0xc23b2e); m.cBlue = cont(0x2e6fc2); m.cOrange = cont(0xe38a22); m.cGreen = cont(0x3a9a52); m.cYellow = cont(0xe0c02a); m.cWhite = cont(0xe8eef2);
     m.cranes = std({ color: 0xe0a21c, roughness: 0.45, metalness: 0.5 });
-    m.fire = new THREE.MeshStandardMaterial({ color: 0xff9a30, emissive: 0xff7a10, emissiveIntensity: 3 });
-    m.neonPink = new THREE.MeshStandardMaterial({ color: 0xff3df0, emissive: 0xff3df0, emissiveIntensity: 3.2 });
-    m.neonCyan = new THREE.MeshStandardMaterial({ color: 0x19f0ff, emissive: 0x19f0ff, emissiveIntensity: 3.2 });
-    m.neonGreen = new THREE.MeshStandardMaterial({ color: 0x66ff99, emissive: 0x44ff88, emissiveIntensity: 3 });
+    m.fire = new THREE.MeshStandardMaterial({ color: 0xff9a30, emissive: 0xff7a10, emissiveIntensity: 1.14 });
+    m.neonPink = new THREE.MeshStandardMaterial({ color: 0xff3df0, emissive: 0xff3df0, emissiveIntensity: 1.22 });
+    m.neonCyan = new THREE.MeshStandardMaterial({ color: 0x19f0ff, emissive: 0x19f0ff, emissiveIntensity: 1.22 });
+    m.neonGreen = new THREE.MeshStandardMaterial({ color: 0x66ff99, emissive: 0x44ff88, emissiveIntensity: 1.14 });
     m.waterGlow = new THREE.MeshStandardMaterial({ color: 0x3aa8e0, emissive: 0x1a78c0, emissiveIntensity: 0.8, roughness: 0.1, metalness: 0.2 });
-    m.core = new THREE.MeshStandardMaterial({ color: 0x66ff99, emissive: 0x33ff77, emissiveIntensity: 3.5, roughness: 0.2, transparent: true, opacity: 0.92 });
+    m.core = new THREE.MeshStandardMaterial({ color: 0x66ff99, emissive: 0x33ff77, emissiveIntensity: 1.33, roughness: 0.2, transparent: true, opacity: 0.92 });
     m.ore = std({ color: 0x8a7a6a, roughness: 0.95 }); m.dirtPile = std({ color: 0xb06a30, roughness: 1 });
     m.cropMat = std({ map: T.crop.clone(), color: 0xffffff }); m.cropMat.map.needsUpdate = true;
     const lamps = new Map();
-    m.lampFor = (c) => { let x = lamps.get(c); if (!x) lamps.set(c, (x = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 3.2 }))); return x; };
+    m.lampFor = (c) => { let x = lamps.get(c); if (!x) lamps.set(c, (x = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.22 }))); return x; };
   }
   addDeco(mat, geo, x, y, z, rotY = 0, receive = true) {
     const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.y = rotY; o.castShadow = true; o.receiveShadow = receive; this.group.add(o); return o;
   }
   addCrystal(x, y, z, h, color, core) {
-    const key = 'cry' + color; this.mats[key] = this.mats[key] || new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 2.4, roughness: 0.12, metalness: 0.2, transparent: true, opacity: 0.95 });
+    const key = 'cry' + color; this.mats[key] = this.mats[key] || new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.91, roughness: 0.12, metalness: 0.2, transparent: true, opacity: 0.95 });
     const mat = this.mats[key]; if (!this.crystals.includes(mat)) this.crystals.push(mat);
     const grp = new THREE.Group(); grp.position.set(x, y - 0.3, z); grp.rotation.set(rr(-0.15, 0.15), srand() * 6, rr(-0.15, 0.15));
     for (let i = 0; i < 3; i++) {

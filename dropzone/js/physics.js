@@ -69,7 +69,7 @@ export function rampH(r, x, z) {
 }
 export function removeBox(b) { if (b._h) boxes.remove(b); }
 
-const STEP = 0.65;
+const STEP = 0.8, MANTLE = 0.95;
 export const GRAV = 26;
 
 export function groundAt(x, z, refY, r) {
@@ -98,7 +98,13 @@ export function moveBody(b, dt, gravity = true) {
       if (o.ramp) return;
       if (pos.x + r <= o.x0 || pos.x - r >= o.x1 || pos.z + r <= o.z0 || pos.z - r >= o.z1) return;
       if (pos.y + b.h <= o.y0 + 0.02 || pos.y + 0.03 >= o.y1) return;
+      if (b.climbY !== undefined && o.y1 <= b.climbY + 0.02) return;
       if (o.y1 - pos.y <= STEP && b.onGround) { pos.y = o.y1; return; }
+      // vault / mantle: airborne and the ledge is within reach -> pull up onto it (needs headroom)
+      if (b.canMantle && !b.onGround && vel.y > -5 && o.y1 - pos.y <= MANTLE && o.y1 - pos.y > 0.2 && !b.climbing) {
+        let clear = true; boxes.query(o.x0, o.z0, o.x1, o.z1, (q) => { if (q !== o && !q.ramp && q.y0 >= o.y1 - 0.01 && q.y0 < o.y1 + b.h + 0.1 && pos.x + r > q.x0 && pos.x - r < q.x1 && pos.z + r > q.z0 && pos.z - r < q.z1) clear = false; });
+        if (clear) { b.climbing = true; b.climbY = o.y1 + 0.02; b.climbDir = d > 0 ? 1 : -1; b.climbAx = ax; return; }
+      }
       if (ax === 0) { pos.x = d > 0 ? o.x0 - r : o.x1 + r; vel.x = 0; } else { pos.z = d > 0 ? o.z0 - r : o.z1 + r; vel.z = 0; }
     });
     trees.query(pos.x - r - 1, pos.z - r - 1, pos.x + r + 1, pos.z + r + 1, (o) => {
@@ -107,6 +113,13 @@ export function moveBody(b, dt, gravity = true) {
       if (dd < m && dd > 1e-4) { pos.x = o.x + (dx / dd) * m; pos.z = o.z + (dz / dd) * m; }
     });
   }
+  // mantle rise: float up the ledge, then step forward onto it
+  if (b.climbing) {
+    pos.y = Math.min(b.climbY, pos.y + 7.5 * dt); vel.y = 0; b.onGround = false;
+    if (pos.y >= b.climbY - 1e-3) { b.climbing = false; b.onGround = true; b.climbDone = 0.12; }
+    return;
+  }
+  if (b.climbDone > 0) { b.climbDone -= dt; if (b.climbDone <= 0) b.climbY = undefined; }
   // vertical
   if (gravity) { if (!b.onGround) vel.y -= GRAV * dt; }
   let newY = pos.y + vel.y * dt;
