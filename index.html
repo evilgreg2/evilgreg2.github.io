@@ -11062,7 +11062,7 @@ function chFrame(dt){
   let col=new THREE.Color(C.col).getHex();if(CH.tier==='legend')col=new THREE.Color().setHSL((t*.35)%1,.85,.62).getHex();
   const tc=new THREE.Color(col);CH.seam.material.color.set(col);CH.beam.material.color.set(col);CH.core.material.color.set(col);
   const skip=$('ch-skip30');skip.disabled=false;skip.hidden=CH.revealed;
-  if(rm&&CH.ph!=='open'){chResolve();CH.ph='open';CH.pt=0;CH.ui.ring.classList.remove('on');}
+  // reduced-motion: keep the full flow (the pick mechanic is the point), only the camera shake is removed
   let y=0,sx=1,sy=1,rx=0,ry=0,rz=0,glow=0,P={};
   if(CH.ph==='drop'){
     const T_LAND=.55,pp=pt*1.6;
