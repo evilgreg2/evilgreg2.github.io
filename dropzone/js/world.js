@@ -4,7 +4,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeTextures } from './textures.js';
 import { heightAt, POIS, roadDist, MAP_R, WATER_Y, slopeAt } from './terrain.js';
-import { trees as treeHash, addBox } from './physics.js';
+import { trees as treeHash, addBox, boxes } from './physics.js';
 import { buildPOIs, buildSettlements } from './structures.js';
 import { srand, fbm, smoothstep, clamp, lerp, rr } from './util.js';
 
@@ -26,7 +26,7 @@ export class World {
     this.makeTerrain(T); progress('Filling the ocean', 0.34); await tick();
     this.makeWater(T); this.makeClouds(T); progress('Planting forests', 0.44); await tick();
     this.makeVegetation(); progress('Building towns and landmarks', 0.6); await tick();
-    buildPOIs(this); buildSettlements(this); progress('Finishing touches', 0.92); await tick();
+    buildPOIs(this); buildSettlements(this); this.cullVegetation(); progress('Finishing touches', 0.92); await tick();
     this.makeLampLights();
     progress('Ready', 1);
   }
@@ -39,10 +39,11 @@ export class World {
     m.woodBlue = std({ map: T.wood, color: 0x8fb8d8 }); m.woodCream = std({ map: T.wood, color: 0xf2e6c4 });
     m.woodGreen = std({ map: T.wood, color: 0x8fc79a }); m.woodRed = std({ map: T.wood, color: 0xc4574a });
     m.stone = std({ map: T.stone }); m.brick = std({ map: T.brick }); m.concrete = std({ map: T.concrete });
-    m.roof = std({ map: T.roof, roughness: 0.75 }); m.roofDark = std({ map: T.roof, color: 0x6a6a7a });
+    m.roof = std({ map: T.roof, roughness: 0.75, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }); m.roofDark = std({ map: T.roof, color: 0x8a8a9a, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide });
     m.metal = std({ map: T.metal, roughness: 0.5, metalness: 0.5 }); m.plate = std({ map: T.plate, roughness: 0.45, metalness: 0.6 });
     m.facade = std({ map: T.facade, emissiveMap: T.facadeEm, emissive: 0xffffff, emissiveIntensity: 0.85, roughness: 0.4, metalness: 0.3 });
     m.glass = new THREE.MeshStandardMaterial({ color: 0x9fd2ff, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.2, envMapIntensity: 1.4, depthWrite: false });
+    m.trimWhite = std({ map: T.wood, color: 0xfff3e0, roughness: 0.7 });
     m.dark = std({ color: 0x2a2c31, roughness: 0.5, metalness: 0.5 });
     m.asphalt = std({ map: T.concrete, color: 0x3a3c44, roughness: 0.9 }); m.lineY = std({ color: 0xffd23a, emissive: 0xffa800, emissiveIntensity: 0.6 });
     m.snow = std({ color: 0xf4f8ff, roughness: 0.6 }); m.silo = std({ map: T.metal, color: 0xd8dde4, metalness: 0.5, roughness: 0.4 });
@@ -169,20 +170,34 @@ export class World {
     const col = (geo, hex) => { const g = geo.index ? geo.toNonIndexed() : geo; const n = g.attributes.position.count, a = new Float32Array(n * 3), c = new THREE.Color(hex); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
     const mv = (g, x, y, z) => { g.translate(x, y, z); return g; };
     // pine
-    const pine = mergeGeometries([
-      col(mv(new THREE.CylinderGeometry(0.16, 0.26, 2.4, 7), 0, 1.2, 0), 0x7b5230),
-      col(mv(new THREE.ConeGeometry(2.0, 3.4, 9), 0, 3.2, 0), 0x37a04a), col(mv(new THREE.ConeGeometry(1.55, 3.0, 9), 0, 5.0, 0), 0x45b457), col(mv(new THREE.ConeGeometry(1.05, 2.6, 9), 0, 6.8, 0), 0x58c866),
-    ]);
-    const oakParts = [col(mv(new THREE.CylinderGeometry(0.22, 0.36, 3.2, 7), 0, 1.6, 0), 0x8a5c34)];
-    for (const [x, y, z, r, c] of [[0, 4.6, 0, 2.3, 0x72cc3a], [1.3, 3.9, 0.6, 1.6, 0x86da48], [-1.2, 4.0, -0.7, 1.7, 0x62bd33], [0.2, 5.8, 0.2, 1.5, 0x9be85a]]) { const g = new THREE.IcosahedronGeometry(r, 1); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + (fbm(p.getX(i) * 3 + x, p.getZ(i) * 3 + z, 2) - 0.5) * 0.35; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.9, p.getZ(i) * k); } oakParts.push(col(mv(g, x, y, z), c)); }
+    const paint = (geo, fn) => {
+      const g = geo.index ? geo.toNonIndexed() : geo; g.computeVertexNormals(); const pa = g.attributes.position, na = g.attributes.normal, a = new Float32Array(pa.count * 3), c = new THREE.Color();
+      for (let i = 0; i < pa.count; i++) { fn(c, pa.getX(i), pa.getY(i), pa.getZ(i), na.getX(i), na.getY(i), na.getZ(i)); a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+      g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
+    };
+    const jag = (geo, amt, seed) => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + (fbm(p.getX(i) * 1.7 + seed, p.getZ(i) * 1.7 + p.getY(i) * 1.3, 2) - 0.5) * amt; p.setXYZ(i, p.getX(i) * k, p.getY(i), p.getZ(i) * k); } return geo; };
+    // pine: trunk + five ragged tiers, dark underside to bright tips
+    const pineParts = [paint(mv(new THREE.CylinderGeometry(0.15, 0.3, 2.8, 8, 2), 0, 1.4, 0), (c, x, y) => c.set(0x6a4528).lerp(new THREE.Color(0x8a6038), Math.min(1, y / 3)))];
+    [[2.3, 2.6, 2.4], [1.95, 2.5, 3.6], [1.55, 2.4, 4.8], [1.15, 2.2, 5.9], [0.72, 2.0, 6.9]].forEach(([rad, h, y], k) => {
+      const g = jag(new THREE.ConeGeometry(rad, h, 14, 3), 0.28, k * 7.1); mv(g, 0, y + h / 2 - 0.2, 0);
+      pineParts.push(paint(g, (c, x, yy, z) => { const t = Math.max(0, Math.min(1, (yy - y) / h)); c.set(0x2f8f45).lerp(new THREE.Color(0x6fd05e), t * 0.8 + k * 0.03); c.multiplyScalar(0.82 + fbm(x * 3 + k, z * 3, 2) * 0.35); }));
+    });
+    const pine = mergeGeometries(pineParts);
+    // oak: forked trunk and a canopy of noisy blobs, lighter on top
+    const oakParts = [paint(mv(new THREE.CylinderGeometry(0.2, 0.42, 3.4, 8, 2), 0, 1.7, 0), (c, x, y) => c.set(0x73482a).lerp(new THREE.Color(0x92643a), Math.min(1, y / 3.4)))];
+    for (const [bx, bz, tilt] of [[0.5, 0.2, 0.6], [-0.5, -0.3, -0.6]]) { const br = new THREE.CylinderGeometry(0.1, 0.2, 1.8, 6); br.translate(0, 0.9, 0); br.rotateZ(tilt * Math.sign(bx)); br.translate(bx * 0.3, 2.9, bz * 0.3); oakParts.push(paint(br, (c) => c.set(0x7a4f2e))); }
+    for (const [x, y, z, r2] of [[0, 5.0, 0, 2.4], [1.7, 4.3, 0.7, 1.75], [-1.6, 4.4, -0.8, 1.8], [0.3, 6.3, 0.3, 1.6], [-0.4, 4.0, 1.7, 1.5], [0.9, 5.3, -1.5, 1.4]]) {
+      const g = new THREE.IcosahedronGeometry(r2, 2); const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const k = 0.86 + fbm(q.getX(i) * 1.3 + x * 3, q.getZ(i) * 1.3 + q.getY(i) + z, 3) * 0.32; q.setXYZ(i, q.getX(i) * k, q.getY(i) * k * 0.9, q.getZ(i) * k); }
+      g.translate(x, y, z); oakParts.push(paint(g, (c, vx, vy, vz, nx, ny) => { c.set(0x4fae34).lerp(new THREE.Color(0xa6ec55), Math.max(0, ny) * 0.7 + (vy - 3.5) * 0.05); c.multiplyScalar(0.85 + fbm(vx * 2.4, vz * 2.4 + vy, 2) * 0.35); }));
+    }
     const oak = mergeGeometries(oakParts);
     const palmParts = [];
     for (let i = 0; i < 5; i++) { const g = new THREE.CylinderGeometry(0.17 - i * 0.012, 0.2 - i * 0.012, 1.4, 6); g.rotateZ(0.05 * i); palmParts.push(col(mv(g, Math.sin(i * 0.22) * 0.3 * i * 0.4, 0.7 + i * 1.35, 0), 0x8a6a42)); }
     for (let i = 0; i < 8; i++) { const g = new THREE.BoxGeometry(0.7, 0.05, 3.2); g.translate(0, 0, 1.6); g.rotateX(0.35); g.rotateY((i / 8) * 6.28); palmParts.push(col(mv(g, 0.9, 6.8, 0), i % 2 ? 0x4fc044 : 0x66d556)); }
     const palm = mergeGeometries(palmParts);
-    const rg = new THREE.IcosahedronGeometry(1, 1); { const p = rg.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.8 + fbm(p.getX(i) * 2.5 + 3, p.getZ(i) * 2.5 + p.getY(i) * 2, 2) * 0.5; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.8, p.getZ(i) * k); } }
-    const rock = col(rg, 0x8a8a86);
-    const mk = (geo, max, rough = 0.9) => { const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, flatShading: geo === rock, envMapIntensity: 0.4 }), max); im.castShadow = true; im.receiveShadow = true; im.count = 0; this.group.add(im); return im; };
+    const rg = new THREE.IcosahedronGeometry(1, 3); { const p = rg.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 0.74 + fbm(x * 1.9 + 3, z * 1.9 + y * 1.6, 3) * 0.6 + Math.abs(fbm(x * 5 + 9, z * 5 + y * 5, 2) - 0.5) * 0.35; p.setXYZ(i, x * k, Math.max(-0.15, y * k * 0.78), z * k); } }
+    const rock = paint(rg, (c, x, y, z, nx, ny) => { const f = fbm(x * 4 + 5, z * 4 + y * 3, 3); c.set(0x9a948c).lerp(new THREE.Color(0xc3bcb0), f * 0.8); c.multiplyScalar(0.8 + y * 0.12); if (ny > 0.62 && y > 0.2) c.lerp(new THREE.Color(0x6cc04a), Math.min(0.7, (ny - 0.62) * 2.2)); });
+    const mk = (geo, max, rough = 0.9) => { const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, flatShading: false, envMapIntensity: 0.4 }), max); im.castShadow = true; im.receiveShadow = true; im.count = 0; this.group.add(im); return im; };
     const IM = { pine: mk(pine, 5200), oak: mk(oak, 3600), palm: mk(palm, 1100), rock: mk(rock, 900) };
     this.IM = IM; this.instData = { pine: [], oak: [], palm: [], rock: [] };
     const dummy = new THREE.Object3D(), tint = new THREE.Color();
@@ -191,7 +206,8 @@ export class World {
       if (kind === 'rock') dummy.scale.set(s * (1 + srand() * 0.6), s * (0.8 + srand() * 0.7), s * (1 + srand() * 0.6)); else dummy.scale.setScalar(s);
       dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix);
       tint.setRGB(0.85 + srand() * 0.3, 0.85 + srand() * 0.3, 0.85 + srand() * 0.3); if (whiten) tint.lerp(new THREE.Color(1.8, 1.9, 2.0), whiten); im.setColorAt(i, tint);
-      const o = { kind: kind === 'rock' ? 'rock' : 'tree', type: kind, i, x, z, r: rad * s, y0: y - 0.5, y1: y + (kind === 'rock' ? 2.2 * s : 7 * s), alive: true, hp, hp0: hp, mat: dummy.matrix.clone(), x0: x - rad * s, x1: x + rad * s, z0: z - rad * s, z1: z + rad * s };
+      const rk = kind === 'rock', o = { kind: rk ? 'rock' : 'tree', type: kind, i, x, z, gy: y - 0.15, top: rk ? dummy.scale.y * 0.95 : 0, r: rk ? (dummy.scale.x + dummy.scale.z) * 0.5 * 0.95 : rad * s, y0: y - 0.5, y1: y + (kind === 'rock' ? 2.2 * s : 7 * s), alive: true, hp, hp0: hp, mat: dummy.matrix.clone(), x0: x - rad * s, x1: x + rad * s, z0: z - rad * s, z1: z + rad * s };
+      if (rk) { o.x0 = x - o.r; o.x1 = x + o.r; o.z0 = z - o.r; o.z1 = z + o.r; }
       treeHash.insert(o); this.treeObjs.push(o); this.instData[kind].push(o);
     };
     const poiBlock = (x, z) => { for (const p of POIS) if (Math.hypot(x - p.x, z - p.z) < p.flatR + p.fall * 0.7) return true; return false; };
@@ -213,11 +229,27 @@ export class World {
     }
     for (const im of Object.values(IM)) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
   }
+  // trees and rocks that ended up inside or touching a building, prop or ramp are removed for good
+  cullVegetation() {
+    let n = 0;
+    for (const o of this.treeObjs) {
+      if (!o.alive) continue; let hit = false;
+      const pad = o.kind === 'rock' ? 0.4 : 1.6, g = o.gy ?? o.y0 + 0.5;
+      boxes.query(o.x - o.r - pad, o.z - o.r - pad, o.x + o.r + pad, o.z + o.r + pad, (b) => {
+        if (hit || b.y1 < g - 0.3 || b.y0 > g + 9) return;
+        const cx = Math.max(b.x0, Math.min(o.x, b.x1)), cz = Math.max(b.z0, Math.min(o.z, b.z1));
+        if (Math.hypot(o.x - cx, o.z - cz) < o.r + pad) hit = true;
+      });
+      if (!hit) for (const q of this.occ || []) if (Math.hypot(o.x - q.x, o.z - q.z) < q.r + o.r) { hit = true; break; }
+      if (hit) { this.killTree(o); o.perm = true; treeHash.remove(o); n++; }
+    }
+    this.culled = n;
+  }
   killTree(o) {
     o.alive = false; const im = this.IM[o.type]; const m = new THREE.Matrix4().makeScale(0, 0, 0); im.setMatrixAt(o.i, m); im.instanceMatrix.needsUpdate = true;
   }
   resetVegetation() {
-    for (const o of this.treeObjs) { o.alive = true; o.hp = o.hp0; this.IM[o.type].setMatrixAt(o.i, o.mat); }
+    for (const o of this.treeObjs) { if (o.perm) continue; o.alive = true; o.hp = o.hp0; this.IM[o.type].setMatrixAt(o.i, o.mat); }
     for (const im of Object.values(this.IM)) im.instanceMatrix.needsUpdate = true;
   }
 

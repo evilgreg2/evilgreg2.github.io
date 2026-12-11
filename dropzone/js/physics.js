@@ -72,8 +72,13 @@ export function removeBox(b) { if (b._h) boxes.remove(b); }
 const STEP = 0.8, MANTLE = 0.95;
 export const GRAV = 26;
 
+export function rockH(o, x, z) {
+  const d = Math.hypot(x - o.x, z - o.z) / o.r; if (d >= 1) return -1e9;
+  return o.gy + o.top * Math.pow(1 - d * d, 0.7);
+}
 export function groundAt(x, z, refY, r) {
   let g = heightAt(x, z), water = false;
+  trees.query(x - 0.3, z - 0.3, x + 0.3, z + 0.3, (o) => { if (o.kind !== 'rock' || !o.alive) return; const h = rockH(o, x, z); if (h <= refY + 0.95 && h > g) { g = h; water = false; } });
   if (g < WATER_Y) { g = WATER_Y; water = true; }
   const rr = r * 0.7;
   boxes.query(x - rr, z - rr, x + rr, z + rr, (b) => {
@@ -99,16 +104,22 @@ export function moveBody(b, dt, gravity = true) {
       if (pos.x + r <= o.x0 || pos.x - r >= o.x1 || pos.z + r <= o.z0 || pos.z - r >= o.z1) return;
       if (pos.y + b.h <= o.y0 + 0.02 || pos.y + 0.03 >= o.y1) return;
       if (b.climbY !== undefined && o.y1 <= b.climbY + 0.02) return;
-      if (o.y1 - pos.y <= STEP && b.onGround) { pos.y = o.y1; return; }
+      if (o.y1 - pos.y <= STEP && (b.onGround || vel.y <= 0.5)) { pos.y = o.y1; if (vel.y < 0) vel.y = 0; b.onGround = true; return; }
       // vault / mantle: airborne and the ledge is within reach -> pull up onto it (needs headroom)
       if (b.canMantle && !b.onGround && vel.y > -5 && o.y1 - pos.y <= MANTLE && o.y1 - pos.y > 0.2 && !b.climbing) {
         let clear = true; boxes.query(o.x0, o.z0, o.x1, o.z1, (q) => { if (q !== o && !q.ramp && q.y0 >= o.y1 - 0.01 && q.y0 < o.y1 + b.h + 0.1 && pos.x + r > q.x0 && pos.x - r < q.x1 && pos.z + r > q.z0 && pos.z - r < q.z1) clear = false; });
         if (clear) { b.climbing = true; b.climbY = o.y1 + 0.02; b.climbDir = d > 0 ? 1 : -1; b.climbAx = ax; return; }
       }
-      if (ax === 0) { pos.x = d > 0 ? o.x0 - r : o.x1 + r; vel.x = 0; } else { pos.z = d > 0 ? o.z0 - r : o.z1 + r; vel.z = 0; }
+      // push out along this axis by the SMALLEST penetration (never snap across the whole box)
+      if (ax === 0) { const pen = d > 0 ? pos.x + r - o.x0 : o.x1 - (pos.x - r); if (pen > 0) { pos.x += d > 0 ? -pen : pen; vel.x = 0; } }
+      else { const pen = d > 0 ? pos.z + r - o.z0 : o.z1 - (pos.z - r); if (pen > 0) { pos.z += d > 0 ? -pen : pen; vel.z = 0; } }
     });
     trees.query(pos.x - r - 1, pos.z - r - 1, pos.x + r + 1, pos.z + r + 1, (o) => {
       if (!o.alive || pos.y > o.y1 || pos.y + b.h < o.y0) return;
+      if (o.kind === 'rock') {   // rocks are walkable domes: block only when the face is too steep to step onto
+        const dd0 = Math.hypot(pos.x - o.x, pos.z - o.z); if (dd0 >= o.r) return;
+        if (rockH(o, pos.x, pos.z) - pos.y <= STEP + 0.1) return;
+      }
       const dx = pos.x - o.x, dz = pos.z - o.z, dd = Math.hypot(dx, dz), m = o.r + r;
       if (dd < m && dd > 1e-4) { pos.x = o.x + (dx / dd) * m; pos.z = o.z + (dz / dd) * m; }
     });

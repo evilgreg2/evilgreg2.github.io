@@ -83,6 +83,7 @@ export class Builder {
   house(o) {
     const { x, z, w, d, floors = 1, wall = this.m.wood, roof = this.m.roof, door = 's', flat = false, floorH = 4, tier = 2, every = 4.4, chests = 1, lampCol = 0xffe2a8, base = this.m.concrete, trimMat = this.m.woodDark, loot = 3, ts = 4, glass = true } = o;
     (this.w.occ || (this.w.occ = [])).push({ x, z, r: Math.hypot(w, d) / 2 + 2.5 });
+    const shutMat = [this.m.woodBlue, this.m.woodGreen, this.m.woodRed, this.m.woodDark, this.m.woodCream][Math.floor(srand() * 5)];
     const y0 = o.y0 ?? this.gy(x, z, w, d), x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2, th = 0.35, yb = y0 + 0.3, H = floorH * floors;
     this.solid(base, x0 - 0.25, y0 - 2.4, z0 - 0.25, x1 + 0.25, yb, z1 + 0.25);
     const sides = [
@@ -103,6 +104,7 @@ export class Builder {
           }
         }
         this.wall(wall, s.axis, s.a0 - th / 2, s.a1 + th / 2, s.c, ya, yz, th, ops, { ts });
+        if (!flat && !o.noTrim) this.trimSide(s, ops, ya, yz, th, shutMat, f === 0 ? s.n === door : false);
       }
       // ceiling lamp
       this.lamp(x, yz - 0.45, z, lampCol, 0.55, 4, true);
@@ -137,6 +139,17 @@ export class Builder {
         if (ridgeZ) addBox(x - hw, yTopWall, z0, x + hw, top, z1); else addBox(x0, yTopWall, z - hw, x1, top, z + hw);
       }
     }
+    if (!flat && !o.noTrim) {
+      // corner posts, roof ridge cap, chimney
+      for (const [cx, cz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) this.deco(this.m.trimWhite, cx - 0.28, yb, cz - 0.28, cx + 0.28, yTopWall + 0.05, cz + 0.28, 2);
+      const ridgeZ2 = o.ridgeZ ?? (d >= w), span2 = ridgeZ2 ? w : d, rh2 = Math.min(3, span2 * 0.26), yr = yTopWall + rh2;
+      if (w * d > 90) {
+        const chx = ridgeZ2 ? x : x0 + w * 0.22, chz = ridgeZ2 ? z0 + d * 0.22 : z, hh = rh2 * 0.78 + 1.5;
+        this.deco(this.m.brick, chx - 0.5, yTopWall + 0.2, chz - 0.5, chx + 0.5, yTopWall + hh, chz + 0.5, 1.5);
+        this.deco(this.m.stone, chx - 0.62, yTopWall + hh, chz - 0.62, chx + 0.62, yTopWall + hh + 0.22, chz + 0.62, 1.5);
+        this.deco(this.m.dark, chx - 0.3, yTopWall + hh + 0.2, chz - 0.3, chx + 0.3, yTopWall + hh + 0.24, chz + 0.3, 1);
+      }
+    }
     // loot + chests
     for (let k = 0; k < loot; k++) this.loot(x + r(-w / 2 + 2, w / 2 - 2), yb, z + r(-d / 2 + 2, d / 2 - 2), tier);
     const cs = [[x0 + 1.2, z1 - 1.0, Math.PI], [x1 - 1.2, z1 - 1.0, Math.PI], [x1 - 1.0, z0 + 1.2, -Math.PI / 2], [x0 + 1.0, z1 - 4, Math.PI / 2]];
@@ -144,6 +157,30 @@ export class Builder {
     return { x0, x1, z0, z1, y0, yb, yTop: yTopWall };
   }
 
+  // window frames, sills, mullions, shutters, door frame, step and porch light on one wall
+  trimSide(s, ops, ya, yz, th, shutMat, hasDoor) {
+    const m = this.m, nrm = s.n === 'n' || s.n === 'w' ? -1 : 1, base = s.c + nrm * th / 2;
+    // box on the outside of the wall: along [a0,a1], out [o0,o1] from the face, vertical [y0,y1]
+    const dec = (mat, a0, a1, o0, o1, y0, y1) => {
+      const p0 = base + nrm * Math.min(o0, o1), p1 = base + nrm * Math.max(o0, o1);
+      if (s.axis === 'x') this.deco(mat, a0, y0, Math.min(p0, p1), a1, y1, Math.max(p0, p1), 2); else this.deco(mat, Math.min(p0, p1), y0, a0, Math.max(p0, p1), y1, a1, 2);
+    };
+    for (const op of ops) {
+      const a0 = op.at - op.w / 2, a1 = op.at + op.w / 2, y0 = ya + op.sill, y1 = y0 + op.h, f = 0.14;
+      if (op.glass) {
+        dec(m.trimWhite, a0 - f, a1 + f, 0, 0.1, y1, y1 + f);                       // lintel
+        dec(m.trimWhite, a0 - f - 0.08, a1 + f + 0.08, 0, 0.22, y0 - f, y0);        // sill
+        dec(m.trimWhite, a0 - f, a0, 0, 0.1, y0, y1); dec(m.trimWhite, a1, a1 + f, 0, 0.1, y0, y1);
+        dec(m.trimWhite, op.at - 0.04, op.at + 0.04, 0, 0.07, y0, y1); dec(m.trimWhite, a0, a1, 0, 0.07, (y0 + y1) / 2 - 0.04, (y0 + y1) / 2 + 0.04);   // cross mullions
+        dec(shutMat, a0 - f - 0.62, a0 - f, 0, 0.1, y0 - 0.05, y1 + 0.05); dec(shutMat, a1 + f, a1 + f + 0.62, 0, 0.1, y0 - 0.05, y1 + 0.05);
+      } else if (op.sill === 0) {
+        const f2 = 0.2;                                                              // door frame, step, porch light
+        dec(m.trimWhite, a0 - f2, a0, 0, 0.16, y0, y1 + f2); dec(m.trimWhite, a1, a1 + f2, 0, 0.16, y0, y1 + f2); dec(m.trimWhite, a0 - f2, a1 + f2, 0, 0.2, y1, y1 + f2);
+        dec(m.concrete, a0 - 0.5, a1 + 0.5, 0, 1.25, y0 - 0.02, y0 + 0.18);
+        dec(m.dark, op.at + 1.5, op.at + 1.75, 0, 0.14, y0 + 2.2, y0 + 2.55);
+      }
+    }
+  }
   crate(x, z, s = 1.1, y0, mat) {
     const y = y0 ?? this.gy(x, z); this.boxC(mat || this.m.woodDark, x, y, z, s, s, s, { ts: 2 });
   }
@@ -520,7 +557,7 @@ export function buildSettlements(w) {
   }
   // ---------- infill houses inside each POI ----------
   const S2 = new Builder(w);
-  const infill = { rustport: 3, pinewood: 5, neon: 4, fort: 3, quarry: 2, farms: 6, volt: 3, grotto: 3 };
+  const infill = { rustport: 3, pinewood: 5, neon: 4, farms: 6, volt: 3 };
   for (const p of POIS) {
     const n = infill[p.id] || 0; if (!n) continue; const Sb = new Builder(w), Y = p.fixedY ?? heightAt(p.x, p.z);
     let placed = 0;

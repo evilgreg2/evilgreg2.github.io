@@ -128,6 +128,9 @@ export class Game {
     this.composer.addPass(this.grade);
   }
   updateFX() {
+    // depth precision: push the near plane out as the camera climbs so distant geometry (seen from the bus) stops z-fighting
+    { const cy = Math.max(0, this.camera.position.y), near = Math.min(4, Math.max(0.08, cy * 0.035)); if (Math.abs(near - this.camera.near) > this.camera.near * 0.08) { this.camera.near = near; this.camera.far = 5600; this.camera.updateProjectionMatrix(); }
+      if (this.ao) this.ao.enabled = !!(this.q && this.q.ao) && cy < 130; }
     if (this.world.sky) this.world.sky.position.copy(this.camera.position);
     this.grade.uniforms.time.value = (this.time * 60) % 1000;
     const cam = this.camera, dir = _sv.set(0, 0, -1).applyQuaternion(cam.quaternion), facing = dir.dot(SUN_DIR);
