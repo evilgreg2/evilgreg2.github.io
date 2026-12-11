@@ -13,14 +13,14 @@ export const RARITY = {
 export const RARITY_ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 
 export const SKINS = [
-  { id: 'recon', name: 'Recon', rarity: 'common', suit: 0x5a6b3c, accent: 0x3a4430, skin: 0xe0b090, trim: 0xffcc33, em: 0.6, extra: 'recon' },
-  { id: 'ranger', name: 'Jungle Ranger', rarity: 'uncommon', suit: 0x3f7a3a, accent: 0x8a5a2a, skin: 0xc99872, trim: 0xffe08a, em: 0.5, extra: 'ranger' },
-  { id: 'ninja', name: 'Neon Ninja', rarity: 'rare', suit: 0x14141c, accent: 0x262633, skin: 0xd8a98a, trim: 0x19f0ff, em: 3, extra: 'ninja' },
-  { id: 'frost', name: 'Frostbyte', rarity: 'rare', suit: 0xcfe6ff, accent: 0x78aee6, skin: 0xe9c7b0, trim: 0x7ff0ff, em: 2.4, extra: 'frost' },
-  { id: 'hopper', name: 'Hopper', rarity: 'epic', suit: 0xe49cbf, accent: 0xe8e8ee, skin: 0xf0c8b0, trim: 0xff4fa0, em: 2.2, extra: 'bunny' },
-  { id: 'lava', name: 'Magma Knight', rarity: 'epic', suit: 0x30221f, accent: 0x55403a, skin: 0xd0a080, trim: 0xff6a1a, em: 3.2, extra: 'knight', metal: 0.7 },
-  { id: 'gold', name: 'Gold Rush', rarity: 'legendary', suit: 0xe8b52a, accent: 0xa87b10, skin: 0xe5b894, trim: 0xfff1a0, em: 1.4, extra: 'gold', metal: 0.95 },
-  { id: 'void', name: 'Void Walker', rarity: 'legendary', suit: 0x1c1034, accent: 0x34205e, skin: 0xb9a7d0, trim: 0xb44bff, em: 3.4, extra: 'void' },
+  { id: 'recon', name: 'Recon', rarity: 'common', suit: 0x6a8442, accent: 0x4a5b2a, pants: 0x9b8658, boots: 0x4a3322, gloves: 0x35352f, hair: 0x4a2f1a, skin: 0xe0b090, trim: 0xffcc33, em: 0.6, extra: 'recon' },
+  { id: 'ranger', name: 'Jungle Ranger', rarity: 'uncommon', suit: 0x5a9c3e, accent: 0xa06a2e, pants: 0x86602e, boots: 0x3a2514, gloves: 0x6a4420, hair: 0x2a1a10, skin: 0xc99872, trim: 0xffe08a, em: 0.5, extra: 'ranger' },
+  { id: 'ninja', name: 'Neon Ninja', rarity: 'rare', suit: 0x1c1c2a, accent: 0x34344a, pants: 0x20202e, boots: 0x14141c, gloves: 0x14141c, hair: 0x111111, skin: 0xd8a98a, trim: 0x19f0ff, em: 3, extra: 'ninja' },
+  { id: 'frost', name: 'Frostbyte', rarity: 'rare', suit: 0xe4f2ff, accent: 0x6aa4ee, pants: 0x4a88dc, boots: 0xf0f6ff, gloves: 0x4a88dc, hair: 0xdfe8f5, skin: 0xe9c7b0, trim: 0x7ff0ff, em: 2.4, extra: 'frost' },
+  { id: 'hopper', name: 'Hopper', rarity: 'epic', suit: 0xf0a0c8, accent: 0xf4f4f8, pants: 0xf8f8fc, boots: 0xf0a0c8, gloves: 0xf4f4f8, hair: 0xf0a0c8, skin: 0xf0c8b0, trim: 0xff4fa0, em: 2.2, extra: 'bunny' },
+  { id: 'lava', name: 'Magma Knight', rarity: 'epic', suit: 0x3a2a26, accent: 0x6a4a40, pants: 0x2a1c1a, boots: 0x2a1c1a, gloves: 0x6a4a40, hair: 0x2a1c1a, skin: 0xd0a080, trim: 0xff6a1a, em: 3.2, extra: 'knight', metal: 0.7 },
+  { id: 'gold', name: 'Gold Rush', rarity: 'legendary', suit: 0xf0bd2a, accent: 0xb88410, pants: 0xd9a41c, boots: 0xb88410, gloves: 0xf0bd2a, hair: 0x6a4a10, skin: 0xe5b894, trim: 0xfff1a0, em: 1.4, extra: 'gold', metal: 0.95 },
+  { id: 'void', name: 'Void Walker', rarity: 'legendary', suit: 0x2a1650, accent: 0x4a2c88, pants: 0x1c0e38, boots: 0x14082a, gloves: 0x4a2c88, hair: 0x1c0e38, skin: 0xb9a7d0, trim: 0xb44bff, em: 3.4, extra: 'void' },
 ];
 
 const sphereG = new THREE.SphereGeometry(1, 20, 14);
@@ -33,10 +33,16 @@ export function makeSkinMats(s) {
     suit: std(s.suit, s.metal ? 0.3 : 0.6, s.metal || 0.1),
     accent: std(s.accent, 0.55, s.metal ? s.metal * 0.7 : 0.15),
     skin: std(s.skin, 0.7, 0),
+    pants: std(s.pants ?? s.accent, 0.75, s.metal ? s.metal * 0.5 : 0.02),
+    boots: std(s.boots ?? 0x3a2a20, 0.7, s.metal ? s.metal * 0.4 : 0.05),
+    gloves: std(s.gloves ?? s.accent, 0.8, 0.02),
+    hair: std(s.hair ?? 0x3a2a20, 0.6, 0.05),
     dark: std(0x15161a, 0.5, 0.3),
     white: std(0xf4f4f4, 0.7, 0),
     trim: new THREE.MeshStandardMaterial({ color: s.trim, emissive: s.trim, emissiveIntensity: s.em * 0.5, roughness: 0.4 }),
     eye: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.3 }),
+    iris: new THREE.MeshStandardMaterial({ color: s.iris ?? 0x4a7a3a, roughness: 0.3 }),
+    mouth: new THREE.MeshStandardMaterial({ color: 0x7a2e2e, roughness: 0.5 }),
   };
 }
 
@@ -45,57 +51,68 @@ export function buildCharacter(skin) {
   const root = new THREE.Group();
   const pivot = new THREE.Group(); pivot.position.y = 1.0; root.add(pivot);
   const model = new THREE.Group(); model.position.y = -1.0; pivot.add(model);
-  const hips = new THREE.Group(); hips.position.y = 0.95; model.add(hips);
+  const hips = new THREE.Group(); hips.position.y = 0.97; model.add(hips);
   const spine = new THREE.Group(); hips.add(spine);
   const mesh = (g, m, parent, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
 
   // pelvis + torso
-  mesh(rbox(0.4, 0.2, 0.25, 0.06), M.accent, hips, 0, -0.04, 0);
-  mesh(rbox(0.46, 0.52, 0.27, 0.09), M.suit, spine, 0, 0.32, 0);
-  mesh(rbox(0.485, 0.07, 0.285, 0.03), M.accent, spine, 0, 0.07, 0);               // belt
+  mesh(rbox(0.43, 0.22, 0.27, 0.07), M.pants, hips, 0, -0.04, 0);
+  mesh(rbox(0.5, 0.56, 0.31, 0.11), M.suit, spine, 0, 0.33, 0);
+  mesh(rbox(0.54, 0.16, 0.3, 0.07), M.suit, spine, 0, 0.5, 0);                        // broad shoulders
+  for (const sx of [1, -1]) { mesh(rbox(0.13, 0.12, 0.05, 0.02), M.accent, spine, sx * 0.13, 0.4, 0.165); mesh(rbox(0.12, 0.03, 0.052, 0.01), M.suit, spine, sx * 0.13, 0.44, 0.166); }   // chest pockets
+  for (const sx of [1, -1]) mesh(rbox(0.06, 0.5, 0.33, 0.02), M.accent, spine, sx * 0.17, 0.34, 0).scale.set(1, 1, 1);   // harness straps
+  for (const sx of [1, -1]) { mesh(rbox(0.1, 0.12, 0.08, 0.02), M.accent, hips, sx * 0.24, -0.06, 0.04); mesh(rbox(0.09, 0.03, 0.082, 0.01), M.pants, hips, sx * 0.24, -0.0, 0.04); }   // belt pouches
+  const collar = mesh(new THREE.TorusGeometry(0.095, 0.035, 8, 16), M.accent, spine, 0, 0.6, 0); collar.rotation.x = Math.PI / 2;
+  mesh(rbox(0.53, 0.075, 0.325, 0.03), M.dark, spine, 0, 0.07, 0);               // belt
   mesh(rbox(0.1, 0.07, 0.02, 0.01), M.trim, spine, 0, 0.07, 0.145);                 // buckle glow
   mesh(rbox(0.1, 0.3, 0.02, 0.01), M.trim, spine, 0, 0.33, 0.14);                   // chest stripe
-  const pack = mesh(rbox(0.34, 0.38, 0.14, 0.05), M.accent, spine, 0, 0.34, -0.2);  // backpack
-  mesh(rbox(0.3, 0.05, 0.02, 0.01), M.trim, pack, 0, 0.1, -0.075);
+  const pack = mesh(rbox(0.38, 0.46, 0.18, 0.06), M.accent, spine, 0, 0.36, -0.24);  // backpack
+  mesh(rbox(0.34, 0.05, 0.02, 0.01), M.trim, pack, 0, 0.12, -0.095); mesh(rbox(0.3, 0.2, 0.06, 0.02), M.suit, pack, 0, -0.08, -0.1);
 
   // head
-  const head = new THREE.Group(); head.position.y = 0.76; spine.add(head);
-  const hm = mesh(sphereG, M.skin, head); hm.scale.set(0.165, 0.18, 0.17);
-  mesh(cap(0.055, 0.06), M.skin, spine, 0, 0.62, 0);                                  // neck
+  const head = new THREE.Group(); head.position.y = 0.79; spine.add(head);
+  const hm = mesh(sphereG, M.skin, head); hm.scale.set(0.2, 0.215, 0.205);
+  mesh(cap(0.07, 0.07), M.skin, spine, 0, 0.63, 0);                                  // neck
+  const hair = mesh(sphereG, M.hair, head, 0, 0.045, -0.02); hair.scale.set(0.196, 0.19, 0.2); hair.name = 'hair';
+  const fringe = mesh(rbox(0.3, 0.07, 0.1, 0.03), M.hair, head, 0, 0.115, 0.1); fringe.name = 'hair';
   const faceParts = [];
   const sclera = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
   for (const sx of [1, -1]) {
-    const w = mesh(sphereG, sclera, head, sx * 0.062, 0.02, 0.152); w.scale.set(0.034, 0.04, 0.02); faceParts.push(w);
-    const pu = mesh(sphereG, M.eye, head, sx * 0.062, 0.018, 0.168); pu.scale.set(0.019, 0.026, 0.011); faceParts.push(pu);
-    const br = mesh(rbox(0.07, 0.014, 0.014, 0.005), M.dark, head, sx * 0.062, 0.075, 0.147); br.rotation.z = sx * 0.12; faceParts.push(br);
+    const w = mesh(sphereG, sclera, head, sx * 0.07, 0.015, 0.168); w.scale.set(0.03, 0.034, 0.016); faceParts.push(w);
+    const iris = mesh(sphereG, M.iris, head, sx * 0.07, 0.013, 0.178); iris.scale.set(0.02, 0.025, 0.009); faceParts.push(iris);
+    const pu = mesh(sphereG, M.eye, head, sx * 0.07, 0.013, 0.1855); pu.scale.set(0.011, 0.015, 0.006); faceParts.push(pu);
+    const br = mesh(rbox(0.082, 0.02, 0.02, 0.008), M.hair, head, sx * 0.07, 0.07, 0.165); br.rotation.z = sx * 0.1; faceParts.push(br);
   }
-  const nose = mesh(sphereG, M.skin, head, 0, -0.025, 0.168); nose.scale.set(0.024, 0.022, 0.024); faceParts.push(nose);
-  const mouth = mesh(new THREE.TorusGeometry(0.036, 0.006, 6, 14, Math.PI), M.dark, head, 0, -0.045, 0.152); mouth.rotation.z = Math.PI; mouth.scale.set(1, 0.7, 0.8); faceParts.push(mouth);
+  const nose = mesh(sphereG, M.skin, head, 0, -0.03, 0.188); nose.scale.set(0.024, 0.026, 0.026); faceParts.push(nose);
+  const mouth = mesh(new THREE.TorusGeometry(0.034, 0.006, 6, 14, Math.PI), M.mouth, head, 0, -0.058, 0.172); mouth.rotation.z = Math.PI; mouth.scale.set(1, 0.7, 0.8); faceParts.push(mouth);
 
   // arms
   const mkArm = (side) => {
-    const sh = new THREE.Group(); sh.position.set(0.3 * side, 0.52, 0); spine.add(sh);
-    mesh(sphereG, M.accent, sh).scale.setScalar(0.09);
-    mesh(cap(0.067, 0.2), M.suit, sh, 0, -0.17, 0);
+    const sh = new THREE.Group(); sh.position.set(0.335 * side, 0.52, 0); spine.add(sh);
+    mesh(sphereG, M.suit, sh).scale.setScalar(0.105);
+    mesh(cap(0.08, 0.2), M.suit, sh, 0, -0.17, 0);
     const el = new THREE.Group(); el.position.y = -0.33; sh.add(el);
-    mesh(sphereG, M.suit, el).scale.setScalar(0.066);
-    mesh(cap(0.06, 0.18), M.suit, el, 0, -0.16, 0);
-    mesh(rbox(0.13, 0.05, 0.13, 0.02), M.accent, el, 0, -0.18, 0);                    // glove cuff
+    mesh(sphereG, M.suit, el).scale.setScalar(0.076);
+    mesh(cap(0.07, 0.18), M.suit, el, 0, -0.16, 0);
+    mesh(rbox(0.16, 0.07, 0.16, 0.025), M.gloves, el, 0, -0.2, 0);                    // glove cuff
     const hand = new THREE.Group(); hand.position.y = -0.34; el.add(hand);
-    mesh(sphereG, M.accent, hand).scale.setScalar(0.065);
+    mesh(sphereG, M.gloves, hand).scale.set(0.088, 0.09, 0.08); const th = mesh(sphereG, M.gloves, hand, 0.055 * side, 0.015, 0.04); th.scale.set(0.035, 0.05, 0.035);
     return { sh, el, hand };
   };
   const armL = mkArm(1), armR = mkArm(-1);
 
   // legs
   const mkLeg = (side) => {
-    const hp = new THREE.Group(); hp.position.set(0.12 * side, -0.02, 0); hips.add(hp);
-    mesh(cap(0.095, 0.24), M.suit, hp, 0, -0.22, 0);
+    const hp = new THREE.Group(); hp.position.set(0.125 * side, -0.02, 0); hips.add(hp);
+    mesh(cap(0.115, 0.24), M.pants, hp, 0, -0.22, 0);
     const kn = new THREE.Group(); kn.position.y = -0.44; hp.add(kn);
-    mesh(sphereG, M.accent, kn).scale.setScalar(0.085);
-    mesh(cap(0.08, 0.26), M.suit, kn, 0, -0.22, 0);
-    const foot = mesh(rbox(0.14, 0.1, 0.27, 0.04), M.accent, kn, 0, -0.46, 0.05);
-    mesh(rbox(0.15, 0.03, 0.28, 0.01), M.trim, kn, 0, -0.505, 0.05);                  // glowing sole
+    mesh(rbox(0.17, 0.13, 0.08, 0.03), M.accent, kn, 0, 0.0, 0.085);               // knee pad
+    mesh(sphereG, M.pants, kn).scale.setScalar(0.105);
+    mesh(cap(0.095, 0.26), M.pants, kn, 0, -0.22, 0);
+    mesh(rbox(0.2, 0.1, 0.2, 0.04), M.boots, kn, 0, -0.4, 0.0);                      // boot shaft
+    const foot = mesh(rbox(0.19, 0.12, 0.35, 0.05), M.boots, kn, 0, -0.455, 0.07);
+    mesh(rbox(0.2, 0.035, 0.36, 0.015), M.dark, kn, 0, -0.51, 0.07);                  // sole
+    mesh(rbox(0.12, 0.05, 0.1, 0.02), M.boots, kn, 0, -0.42, 0.18);
     return { hp, kn, foot };
   };
   const legL = mkLeg(1), legR = mkLeg(-1);

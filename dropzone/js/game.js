@@ -40,7 +40,7 @@ export class Game {
   async init() {
     const canvas = this.canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-    const r = this.renderer; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.78; r.outputColorSpace = THREE.SRGBColorSpace;
+    const r = this.renderer; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.outputColorSpace = THREE.SRGBColorSpace;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(this.settings.fov, innerWidth / innerHeight, 0.08, 7000);
     this.scene.add(this.camera);
     this.input = new Input(canvas); this.ui = new UI(this);
@@ -73,9 +73,9 @@ export class Game {
   }
 
   setupLights() {
-    this.sun = new THREE.DirectionalLight(0xfff0d6, 2.7); this.sun.castShadow = true; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.06;
+    this.sun = new THREE.DirectionalLight(0xffefcc, 2.5); this.sun.castShadow = true; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.06;
     const sc = this.sun.shadow.camera; sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 1; sc.far = 400; this.scene.add(this.sun, this.sun.target);
-    this.hemi = new THREE.HemisphereLight(0xa8d0ff, 0x7a6a48, 0.65); this.scene.add(this.hemi);
+    this.hemi = new THREE.HemisphereLight(0xb4dcff, 0xa8c060, 1.05); this.scene.add(this.hemi);
   }
   setupComposer() {
     const r = this.renderer, size = new THREE.Vector2(innerWidth, innerHeight);
@@ -84,9 +84,9 @@ export class Game {
     this.composer.addPass(this.renderPass);
     // ambient occlusion: contact shadows in corners, under eaves, around props (screen-space, horizon based)
     this.ao = new GTAOPass(this.scene, this.camera, innerWidth, innerHeight);
-    this.ao.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.4, thickness: 1.6, scale: 1.25, samples: 12, distanceFallOff: 1.0, screenSpaceRadius: false });
+    this.ao.updateGtaoMaterial({ radius: 1.3, distanceExponent: 1.4, thickness: 1.4, scale: 1.0, samples: 12, distanceFallOff: 1.0, screenSpaceRadius: false });
     this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, radiusExponent: 1, rings: 2, samples: 12 });
-    this.ao.blendIntensity = 0.9;
+    this.ao.blendIntensity = 0.5;
     const aoRender = this.ao.render.bind(this.ao);
     this.ao.render = (...a) => { const hide = [this.world.sky, ...(this.world.clouds || []), this.stormMesh, this.nextRing].filter(Boolean), vis = hide.map((o) => o.visible); hide.forEach((o) => { o.visible = false; }); aoRender(...a); hide.forEach((o, i) => { o.visible = vis[i]; }); };
     this.composer.addPass(this.ao);
@@ -118,9 +118,9 @@ export class Game {
       fragmentShader: `uniform sampler2D tDiffuse; uniform float time; varying vec2 vUv;
         void main(){
           vec3 c = texture2D(tDiffuse, vUv).rgb;
-          c = mix(c, c*c*(3.0-2.0*c), 0.28);
-          float l = dot(c, vec3(0.299,0.587,0.114)); c = mix(vec3(l), c, 1.06);
-          vec2 q = vUv - 0.5; c *= 1.0 - dot(q,q) * 0.55;
+          c = mix(c, c*c*(3.0-2.0*c), 0.18);
+          float l = dot(c, vec3(0.299,0.587,0.114)); c = mix(vec3(l), c, 1.28);
+          vec2 q = vUv - 0.5; c *= 1.0 - dot(q,q) * 0.28; c = pow(c, vec3(0.96));
           c += (fract(sin(dot(vUv*vec2(1920.0,1080.0)+time, vec2(12.9898,78.233)))*43758.5453) - 0.5) * 0.012;
           gl_FragColor = vec4(c, 1.0);
         }`,
@@ -128,6 +128,7 @@ export class Game {
     this.composer.addPass(this.grade);
   }
   updateFX() {
+    if (this.world.sky) this.world.sky.position.copy(this.camera.position);
     this.grade.uniforms.time.value = (this.time * 60) % 1000;
     const cam = this.camera, dir = _sv.set(0, 0, -1).applyQuaternion(cam.quaternion), facing = dir.dot(SUN_DIR);
     if (facing > 0.05) { const p = _sv2.copy(cam.position).addScaledVector(SUN_DIR, 3000).project(cam); this.rays.uniforms.sun.value.set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5); }
@@ -659,7 +660,7 @@ function makeLootObj(g, li) {
   if (r >= 1 || it.kind === 'consumable') {
     if (!beamTex) { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const x = c.getContext('2d'); const gr = x.createLinearGradient(0, 128, 0, 0); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 4, 128); beamTex = new THREE.CanvasTexture(c); }
     const bk = 'b' + col; if (!beamMats[bk]) beamMats[bk] = new THREE.MeshBasicMaterial({ color: col, map: beamTex, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false });
-    const h = 6 + r * 4, beam = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, h, 8, 1, true), beamMats[bk]); beam.position.y = h / 2; grp.add(beam);
+    const h = 3 + r * 2.2, beam = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, h, 8, 1, true), beamMats[bk]); beam.position.y = h / 2; grp.add(beam);
   }
   return grp;
 }
@@ -679,7 +680,7 @@ class Chest {
     const col = 0xffc23a; this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: g.world.T.glow, color: col, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.glow.scale.set(2.2, 2.2, 1); this.glow.position.y = 0.8; grp.add(this.glow);
     if (!beamTex) { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const x = c.getContext('2d'); const gr = x.createLinearGradient(0, 128, 0, 0); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 4, 128); beamTex = new THREE.CanvasTexture(c); }
     const bk = 'bc'; if (!beamMats[bk]) beamMats[bk] = new THREE.MeshBasicMaterial({ color: 0xffc23a, map: beamTex, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false });
-    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.45, 16, 8, 1, true), beamMats[bk]); this.beam.position.y = 8; grp.add(this.beam);
+    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.4, 9, 8, 1, true), beamMats[bk]); this.beam.position.y = 4.5; grp.add(this.beam);
     this.grp = grp; g.scene.add(grp);
   }
   setVisible(v) { this.grp.visible = v; }

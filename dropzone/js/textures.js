@@ -38,7 +38,7 @@ export function makeTextures() {
   // ---- terrain detail (grey, multiplied with vertex colours) ----
   const grassC = pixelFill(512, (u, v, x, y) => {
     const n = tfbm(u, v, 8, 4), m = tfbm(u, v, 40, 2, 9);
-    const s = 0.62 + n * 0.4 + (m - 0.5) * 0.25 + (((x * 7 + y * 13) % 5) / 5 - 0.5) * 0.06;
+    const s = 0.86 + n * 0.2 + (m - 0.5) * 0.14 + (((x * 7 + y * 13) % 5) / 5 - 0.5) * 0.06;
     const k = Math.min(1, s) * 255;
     return [k, k, k];
   });
@@ -65,8 +65,8 @@ export function makeTextures() {
     }
     return c;
   };
-  T.woodC = planks('#9a6a3a'); T.wood = tex(T.woodC);
-  T.woodDarkC = planks('#5a3a22'); T.woodDark = tex(T.woodDarkC);
+  T.woodC = planks('#d29a52'); T.wood = tex(T.woodC);
+  T.woodDarkC = planks('#94603a'); T.woodDark = tex(T.woodDarkC);
 
   // ---- stone bricks ----
   const bricks = (base, bw = 64, bh = 32, mortar = '#555') => {
@@ -83,8 +83,8 @@ export function makeTextures() {
     for (let i = 0; i < 1500; i++) { g.fillStyle = `rgba(0,0,0,${rnd() * 0.08})`; g.fillRect(rnd() * w, rnd() * w, 2, 2); }
     return c;
   };
-  T.stoneC = bricks([140, 138, 132], 64, 32, '#4b4b4b'); T.stone = tex(T.stoneC);
-  T.brickC = bricks([168, 82, 62], 48, 24, '#8a7a70'); T.brick = tex(T.brickC);
+  T.stoneC = bricks([184, 182, 174], 64, 32, '#4b4b4b'); T.stone = tex(T.stoneC);
+  T.brickC = bricks([222, 104, 72], 48, 24, '#8a7a70'); T.brick = tex(T.brickC);
 
   // ---- concrete ----
   T.concrete = tex(pixelFill(256, (u, v, x, y) => {
@@ -94,12 +94,12 @@ export function makeTextures() {
 
   // ---- roof tiles ----
   const roofC = canvas(256, 256), rg = roofC.getContext('2d');
-  rg.fillStyle = '#6a2a22'; rg.fillRect(0, 0, 256, 256);
+  rg.fillStyle = '#a8321f'; rg.fillRect(0, 0, 256, 256);
   for (let r = 0; r < 16; r++) for (let i = -1; i < 9; i++) {
     const sh = (rnd() - 0.5) * 30, x = i * 32 + (r % 2) * 16, y = r * 16;
-    rg.fillStyle = hex(150 + sh, 62 + sh * 0.5, 44 + sh * 0.4); rg.beginPath();
+    rg.fillStyle = hex(226 + sh, 84 + sh * 0.5, 54 + sh * 0.4); rg.beginPath();
     rg.moveTo(x, y); rg.lineTo(x + 32, y); rg.lineTo(x + 32, y + 10); rg.quadraticCurveTo(x + 16, y + 20, x, y + 10); rg.fill();
-    rg.fillStyle = 'rgba(0,0,0,0.25)'; rg.fillRect(x, y + 12, 32, 3);
+    rg.fillStyle = 'rgba(60,10,0,0.22)'; rg.fillRect(x, y + 12, 32, 3);
   }
   T.roof = tex(roofC);
 
@@ -156,9 +156,9 @@ export function makeTextures() {
   // ---- cloud puff sprite ----
   {
     const c = canvas(256, 128), g = c.getContext('2d');
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 26; i++) {
       const x = 40 + rnd() * 176, y = 50 + rnd() * 30 - Math.abs(x - 128) * 0.12, r = 22 + rnd() * 30;
-      const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,0.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = gr; g.fillRect(0, 0, 256, 128);
     }
     T.cloud = tex(c, true, false);
@@ -167,7 +167,7 @@ export function makeTextures() {
   {
     const c = canvas(128, 128), g = c.getContext('2d');
     const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
     T.glow = tex(c, true, false);
   }

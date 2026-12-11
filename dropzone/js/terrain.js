@@ -5,15 +5,15 @@ export const MAP_R = 560;
 export const WATER_Y = -1.2;
 
 export const POIS = [
-  { id: 'rustport', name: 'Rustport', x: -40, z: 448, flatR: 62, fall: 55, fixedY: 2.6, pad: [0.42, 0.43, 0.46], tier: 2 },
-  { id: 'pinewood', name: 'Pinewood Village', x: -255, z: 95, flatR: 78, fall: 60, pad: [0.36, 0.55, 0.22], tier: 2 },
-  { id: 'neon', name: 'Neon Heights', x: 150, z: 120, flatR: 92, fall: 60, pad: [0.2, 0.21, 0.25], tier: 3 },
-  { id: 'fort', name: 'Fort Granite', x: -120, z: -245, flatR: 66, fall: 55, bump: { A: 14, R: 110 }, pad: [0.4, 0.4, 0.38], tier: 3 },
-  { id: 'quarry', name: 'Dusty Quarry', x: 335, z: -95, flatR: 34, fall: 46, pit: 15, pad: [0.62, 0.4, 0.22], tier: 2 },
+  { id: 'rustport', name: 'Rustport', x: -40, z: 448, flatR: 62, fall: 55, fixedY: 2.6, pad: [0.66, 0.64, 0.6], tier: 2 },
+  { id: 'pinewood', name: 'Pinewood Village', x: -255, z: 95, flatR: 78, fall: 60, pad: [0.5, 0.78, 0.26], tier: 2 },
+  { id: 'neon', name: 'Neon Heights', x: 150, z: 120, flatR: 92, fall: 60, pad: [0.58, 0.6, 0.68], tier: 3 },
+  { id: 'fort', name: 'Fort Granite', x: -120, z: -245, flatR: 66, fall: 55, bump: { A: 14, R: 110 }, pad: [0.68, 0.66, 0.6], tier: 3 },
+  { id: 'quarry', name: 'Dusty Quarry', x: 335, z: -95, flatR: 34, fall: 46, pit: 15, pad: [0.9, 0.6, 0.32], tier: 2 },
   { id: 'frost', name: 'Frostpeak', x: 175, z: -335, flatR: 24, fall: 22, mount: { A: 62, R: 108 }, pad: [0.88, 0.92, 0.96], tier: 3 },
-  { id: 'farms', name: 'Sunny Farms', x: -385, z: -140, flatR: 84, fall: 60, pad: [0.52, 0.36, 0.2], tier: 1 },
-  { id: 'volt', name: 'Voltage Yard', x: 325, z: 255, flatR: 74, fall: 52, pad: [0.3, 0.32, 0.34], tier: 3 },
-  { id: 'grotto', name: 'Glowshard Grotto', x: -310, z: 315, flatR: 52, fall: 48, pad: [0.28, 0.3, 0.4], tier: 2 },
+  { id: 'farms', name: 'Sunny Farms', x: -385, z: -140, flatR: 84, fall: 60, pad: [0.82, 0.62, 0.32], tier: 1 },
+  { id: 'volt', name: 'Voltage Yard', x: 325, z: 255, flatR: 74, fall: 52, pad: [0.58, 0.6, 0.62], tier: 3 },
+  { id: 'grotto', name: 'Glowshard Grotto', x: -310, z: 315, flatR: 52, fall: 48, pad: [0.5, 0.58, 0.8], tier: 2 },
 ];
 
 function baseH(x, z) {

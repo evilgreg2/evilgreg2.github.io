@@ -46,7 +46,7 @@ export class World {
     m.dark = std({ color: 0x2a2c31, roughness: 0.5, metalness: 0.5 });
     m.asphalt = std({ map: T.concrete, color: 0x3a3c44, roughness: 0.9 }); m.lineY = std({ color: 0xffd23a, emissive: 0xffa800, emissiveIntensity: 0.6 });
     m.snow = std({ color: 0xf4f8ff, roughness: 0.6 }); m.silo = std({ map: T.metal, color: 0xd8dde4, metalness: 0.5, roughness: 0.4 });
-    m.hay = std({ map: T.crop, color: 0xe8c060 }); m.fabric = std({ color: 0xc8553c, side: THREE.DoubleSide });
+    m.hay = std({ map: T.crop, color: 0xd8b060 }); m.fabric = std({ color: 0xc8553c, side: THREE.DoubleSide });
     m.bannerRed = std({ color: 0xb02828, side: THREE.DoubleSide, emissive: 0x300000 });
     const cont = (c) => std({ map: T.container, color: c, roughness: 0.5, metalness: 0.5 });
     m.cRed = cont(0xc23b2e); m.cBlue = cont(0x2e6fc2); m.cOrange = cont(0xe38a22); m.cGreen = cont(0x3a9a52); m.cYellow = cont(0xe0c02a); m.cWhite = cont(0xe8eef2);
@@ -82,12 +82,26 @@ export class World {
   makeSky() {
     const sky = new Sky(); sky.scale.setScalar(6000);
     const u = sky.material.uniforms;
-    u.turbidity.value = 3.2; u.rayleigh.value = 1.35; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.82;
+    u.turbidity.value = 1.6; u.rayleigh.value = 2.3; u.mieCoefficient.value = 0.003; u.mieDirectionalG.value = 0.8;
     u.sunPosition.value.copy(SUN_DIR);
-    this.scene.add(sky); this.sky = sky;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(4800, 32, 20), new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sunDir: { value: SUN_DIR.clone() } },
+      vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform vec3 sunDir; varying vec3 vD;
+        void main(){
+          vec3 d = normalize(vD); float h = max(d.y, 0.0);
+          vec3 hor = vec3(0.50, 0.76, 1.0), mid = vec3(0.13, 0.46, 0.92), top = vec3(0.035, 0.24, 0.78);
+          vec3 c = mix(hor, mid, smoothstep(0.0, 0.22, h)); c = mix(c, top, smoothstep(0.18, 0.85, h));
+          float sd = max(dot(d, normalize(sunDir)), 0.0);
+          c += vec3(1.0, 0.82, 0.5) * (pow(sd, 18.0) * 0.35 + pow(sd, 220.0) * 0.8 + pow(sd, 3000.0) * 6.0);
+          c = mix(c, hor * 1.05, smoothstep(0.0, -0.06, d.y));
+          gl_FragColor = vec4(c, 1.0);
+        }`,
+    }));
+    dome.renderOrder = -10; dome.frustumCulled = false; this.scene.add(dome); this.sky = dome;
     const envScene = new THREE.Scene(); const sk2 = new Sky(); sk2.scale.setScalar(6000); Object.keys(u).forEach((k) => { sk2.material.uniforms[k].value = u[k].value; }); envScene.add(sk2);
     const pm = new THREE.PMREMGenerator(this.renderer); this.scene.environment = pm.fromScene(envScene, 0, 0.1, 8000).texture; pm.dispose();
-    this.scene.fog = new THREE.FogExp2(0xb9d3e8, 0.00052);
+    this.scene.fog = new THREE.FogExp2(0xcfe9ff, 0.00036);
   }
 
   // ------------------------------------------------------------ terrain
@@ -107,19 +121,19 @@ export class World {
       const slope = Math.hypot(nx, nz) / ny;
       // base grass
       const n1 = fbm(x * 0.012, z * 0.012, 3), n2 = fbm(x * 0.05 + 9, z * 0.05, 2);
-      let r = lerp(0.27, 0.43, n1), g = lerp(0.5, 0.62, n1) - n2 * 0.05, b = lerp(0.17, 0.2, n1);
+      const n3 = fbm(x * 0.022 + 40, z * 0.022 - 20, 3); let r = lerp(0.34, 0.58, n1) + (n3 - 0.5) * 0.12, g = lerp(0.68, 0.86, n1) - n2 * 0.09 + (n3 - 0.5) * 0.1, b = lerp(0.16, 0.26, n1);
       const dry = smoothstep(0.55, 0.75, fbm(x * 0.006 + 3, z * 0.006 + 8, 3));
-      r = lerp(r, 0.62, dry * 0.5); g = lerp(g, 0.6, dry * 0.4); b = lerp(b, 0.28, dry * 0.4);
+      r = lerp(r, 0.78, dry * 0.5); g = lerp(g, 0.8, dry * 0.4); b = lerp(b, 0.3, dry * 0.4);
       // sand
       const sand = 1 - smoothstep(1.2, 3.4, h + n2 * 1.0);
-      r = lerp(r, 0.84, sand); g = lerp(g, 0.77, sand); b = lerp(b, 0.56, sand);
-      if (h < 0.2) { const w = smoothstep(0.2, -1.4, h); r = lerp(r, 0.6, w); g = lerp(g, 0.62, w); b = lerp(b, 0.56, w); }
+      r = lerp(r, 0.96, sand); g = lerp(g, 0.88, sand); b = lerp(b, 0.64, sand);
+      if (h < 0.2) { const w = smoothstep(0.2, -1.4, h); r = lerp(r, 0.55, w); g = lerp(g, 0.82, w); b = lerp(b, 0.74, w); }
       // rock & snow
-      const rock = smoothstep(0.62, 1.05, slope); r = lerp(r, 0.46, rock); g = lerp(g, 0.43, rock); b = lerp(b, 0.4, rock);
+      const rock = smoothstep(0.62, 1.05, slope); r = lerp(r, 0.62, rock); g = lerp(g, 0.56, rock); b = lerp(b, 0.5, rock);
       const snow = smoothstep(40, 52, h + n2 * 6) * (1 - rock * 0.55); r = lerp(r, 0.95, snow); g = lerp(g, 0.97, snow); b = lerp(b, 1.0, snow);
       // roads and pads
       const rd = roadDist(x, z), road = (1 - smoothstep(2.2, 4.4, rd)) * (h > 0.5 ? 1 : 0) * (1 - snow * 0.3);
-      r = lerp(r, 0.66, road * 0.8); g = lerp(g, 0.56, road * 0.8); b = lerp(b, 0.4, road * 0.8);
+      r = lerp(r, 0.86, road * 0.85); g = lerp(g, 0.72, road * 0.85); b = lerp(b, 0.48, road * 0.85);
       for (const p of POIS) {
         const d = Math.hypot(x - p.x, z - p.z), w = 1 - smoothstep(p.flatR * 0.85, p.flatR + p.fall * 0.5, d);
         if (w > 0) { r = lerp(r, p.pad[0], w * 0.92); g = lerp(g, p.pad[1], w * 0.92); b = lerp(b, p.pad[2], w * 0.92); }
@@ -137,14 +151,14 @@ export class World {
 
   makeWater(T) {
     const n = T.waterN; n.repeat.set(260, 260);
-    const mat = new THREE.MeshStandardMaterial({ color: 0x1b86b4, roughness: 0.05, metalness: 0.05, transparent: true, opacity: 0.78, normalMap: n, normalScale: new THREE.Vector2(0.7, 0.7), envMapIntensity: 1.6 });
+    const mat = new THREE.MeshStandardMaterial({ color: 0x27c4dc, roughness: 0.08, metalness: 0.0, transparent: true, opacity: 0.86, normalMap: n, normalScale: new THREE.Vector2(0.7, 0.7), envMapIntensity: 1.6 });
     const w = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), mat); w.rotation.x = -Math.PI / 2; w.position.y = WATER_Y; w.receiveShadow = false; this.group.add(w); this.water = w;
   }
 
   makeClouds(T) {
     this.clouds = [];
     for (let i = 0; i < 46; i++) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.cloud, transparent: true, opacity: 0.78, depthWrite: false, fog: false }));
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.cloud, color: new THREE.Color(1.7, 1.7, 1.8), transparent: true, opacity: 0.95, depthWrite: false, fog: false }));
       const a = srand() * 6.28, d = 150 + srand() * 1100; s.position.set(Math.cos(a) * d, 300 + srand() * 140, Math.sin(a) * d);
       const k = 180 + srand() * 260; s.scale.set(k, k * 0.42, 1); this.group.add(s); this.clouds.push(s);
     }
@@ -156,15 +170,15 @@ export class World {
     const mv = (g, x, y, z) => { g.translate(x, y, z); return g; };
     // pine
     const pine = mergeGeometries([
-      col(mv(new THREE.CylinderGeometry(0.16, 0.26, 2.4, 7), 0, 1.2, 0), 0x5b3d24),
-      col(mv(new THREE.ConeGeometry(2.0, 3.4, 9), 0, 3.2, 0), 0x2c6a3a), col(mv(new THREE.ConeGeometry(1.55, 3.0, 9), 0, 5.0, 0), 0x347a42), col(mv(new THREE.ConeGeometry(1.05, 2.6, 9), 0, 6.8, 0), 0x3f8a4c),
+      col(mv(new THREE.CylinderGeometry(0.16, 0.26, 2.4, 7), 0, 1.2, 0), 0x7b5230),
+      col(mv(new THREE.ConeGeometry(2.0, 3.4, 9), 0, 3.2, 0), 0x37a04a), col(mv(new THREE.ConeGeometry(1.55, 3.0, 9), 0, 5.0, 0), 0x45b457), col(mv(new THREE.ConeGeometry(1.05, 2.6, 9), 0, 6.8, 0), 0x58c866),
     ]);
-    const oakParts = [col(mv(new THREE.CylinderGeometry(0.22, 0.36, 3.2, 7), 0, 1.6, 0), 0x6a4a2c)];
-    for (const [x, y, z, r, c] of [[0, 4.6, 0, 2.3, 0x4f9a3c], [1.3, 3.9, 0.6, 1.6, 0x5aa844], [-1.2, 4.0, -0.7, 1.7, 0x469035], [0.2, 5.8, 0.2, 1.5, 0x63b04a]]) { const g = new THREE.IcosahedronGeometry(r, 1); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + (fbm(p.getX(i) * 3 + x, p.getZ(i) * 3 + z, 2) - 0.5) * 0.35; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.9, p.getZ(i) * k); } oakParts.push(col(mv(g, x, y, z), c)); }
+    const oakParts = [col(mv(new THREE.CylinderGeometry(0.22, 0.36, 3.2, 7), 0, 1.6, 0), 0x8a5c34)];
+    for (const [x, y, z, r, c] of [[0, 4.6, 0, 2.3, 0x72cc3a], [1.3, 3.9, 0.6, 1.6, 0x86da48], [-1.2, 4.0, -0.7, 1.7, 0x62bd33], [0.2, 5.8, 0.2, 1.5, 0x9be85a]]) { const g = new THREE.IcosahedronGeometry(r, 1); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + (fbm(p.getX(i) * 3 + x, p.getZ(i) * 3 + z, 2) - 0.5) * 0.35; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.9, p.getZ(i) * k); } oakParts.push(col(mv(g, x, y, z), c)); }
     const oak = mergeGeometries(oakParts);
     const palmParts = [];
     for (let i = 0; i < 5; i++) { const g = new THREE.CylinderGeometry(0.17 - i * 0.012, 0.2 - i * 0.012, 1.4, 6); g.rotateZ(0.05 * i); palmParts.push(col(mv(g, Math.sin(i * 0.22) * 0.3 * i * 0.4, 0.7 + i * 1.35, 0), 0x8a6a42)); }
-    for (let i = 0; i < 8; i++) { const g = new THREE.BoxGeometry(0.7, 0.05, 3.2); g.translate(0, 0, 1.6); g.rotateX(0.35); g.rotateY((i / 8) * 6.28); palmParts.push(col(mv(g, 0.9, 6.8, 0), i % 2 ? 0x3f9a3a : 0x4cae44)); }
+    for (let i = 0; i < 8; i++) { const g = new THREE.BoxGeometry(0.7, 0.05, 3.2); g.translate(0, 0, 1.6); g.rotateX(0.35); g.rotateY((i / 8) * 6.28); palmParts.push(col(mv(g, 0.9, 6.8, 0), i % 2 ? 0x4fc044 : 0x66d556)); }
     const palm = mergeGeometries(palmParts);
     const rg = new THREE.IcosahedronGeometry(1, 1); { const p = rg.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.8 + fbm(p.getX(i) * 2.5 + 3, p.getZ(i) * 2.5 + p.getY(i) * 2, 2) * 0.5; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.8, p.getZ(i) * k); } }
     const rock = col(rg, 0x8a8a86);
