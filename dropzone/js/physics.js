@@ -101,7 +101,8 @@ export function moveBody(b, dt, gravity = true) {
     if (ax === 0) pos.x += d; else pos.z += d;
     boxes.query(pos.x - r, pos.z - r, pos.x + r, pos.z + r, (o) => {
       if (o.ramp) return;
-      if (pos.x + r <= o.x0 || pos.x - r >= o.x1 || pos.z + r <= o.z0 || pos.z - r >= o.z1) return;
+      if (pos.x + r <= o.x0 || pos.x - r >= o.x1 || pos.z + r <= o.z0 || pos.z - r >= o.z1 || pos.y + b.h <= o.y0 + 0.02 || pos.y + 0.03 >= o.y1) { if (o.pass === b) o.pass = null; return; }
+      if (o.pass === b) return;
       if (pos.y + b.h <= o.y0 + 0.02 || pos.y + 0.03 >= o.y1) return;
       if (b.climbY !== undefined && o.y1 <= b.climbY + 0.02) return;
       if (o.y1 - pos.y <= STEP && (b.onGround || vel.y <= 0.5)) { pos.y = o.y1; if (vel.y < 0) vel.y = 0; b.onGround = true; return; }

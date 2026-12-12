@@ -316,9 +316,16 @@ export function animateChar(c, s, dt) {
       } else if (s.weapon === 'pickaxe') {
         const sw2 = s.swing || 0;
         const e = sw2 > 0 ? Math.sin(sw2 * Math.PI) : 0;
-        T.rsx = -1.35 - (sw2 > 0 ? (sw2 < 0.35 ? sw2 / 0.35 * 1.2 : 1.2 - (sw2 - 0.35) / 0.65 * 2.1) : 0); T.rex = -0.5 - e * 0.5; T.rsz = 0.1;
-        if (!air && sp < 0.05) T.lsx = -0.2;
-        T.spineX += e * 0.25;
+        // Fortnite-style: raise overhead (wind-up, lean back), fast slam down, recover
+        let arm = -1.35, el = -0.5, lean2 = 0, rz = 0.1;
+        if (sw2 > 0) {
+          const sm = (x) => x * x * (3 - 2 * x);
+          if (sw2 < 0.3) { const k = sm(sw2 / 0.3); arm = -1.35 - k * 1.85; el = -0.5 - k * 0.7; lean2 = -0.22 * k; rz = 0.1 + 0.25 * k; }
+          else if (sw2 < 0.45) { const k = (sw2 - 0.3) / 0.15; arm = -3.2 + k * 2.25; el = -1.2 + k * 0.7; lean2 = -0.22 + 0.62 * k; rz = 0.35 - 0.25 * k; }
+          else { const k = sm((sw2 - 0.45) / 0.55); arm = -0.95 - k * 0.4; el = -0.5; lean2 = 0.4 * (1 - k); rz = 0.1; }
+        }
+        T.rsx = arm; T.rex = el; T.rsz = rz; T.lsx = sw2 > 0 ? -0.6 : (!air && sp < 0.05 ? -0.2 : T.lsx); T.lsz = sw2 > 0 ? -0.3 : T.lsz;
+        T.spineX += lean2; if (sw2 > 0) T.headX = 0.1;
       } else if (s.weapon === 'build') {
         const e = s.swing ? Math.sin(s.swing * Math.PI) : 0;
         T.rsx = -1.0 - e * 0.9; T.lsx = -0.7 - e * 0.5; T.rex = -0.9; T.lex = -0.9; T.rsz = 0.2; T.lsz = -0.2;

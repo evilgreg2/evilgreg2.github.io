@@ -5,7 +5,7 @@ export const ACTIONS = [
   ['fire', 'Fire / Use / Place', 'Mouse0', 'Combat'], ['aim', 'Aim Down Sights', 'Mouse2', 'Combat'], ['reload', 'Reload', 'KeyR', 'Combat'], ['interact', 'Interact / Pick Up', 'KeyE', 'Combat'],
   ['build', 'Toggle Build Mode', 'KeyQ', 'Building'], ['wall', 'Wall', 'KeyZ', 'Building'], ['floor', 'Floor', 'KeyX', 'Building'], ['stairs', 'Ramp', 'KeyC', 'Building'], ['roof', 'Roof', 'KeyV', 'Building'], ['material', 'Cycle Material', 'KeyF', 'Building'],
   ['slot1', 'Pickaxe', 'Digit1', 'Inventory'], ['slot2', 'Slot 2', 'Digit2', 'Inventory'], ['slot3', 'Slot 3', 'Digit3', 'Inventory'], ['slot4', 'Slot 4', 'Digit4', 'Inventory'], ['slot5', 'Slot 5', 'Digit5', 'Inventory'], ['slot6', 'Slot 6', 'Digit6', 'Inventory'],
-  ['map', 'Open Map', 'KeyM', 'Other'], ['emote', 'Emote', 'KeyB', 'Other'], ['stats', 'Show Performance', 'F3', 'Other'],
+  ['inventory', 'Inventory', 'AltLeft', 'Other'], ['map', 'Open Map', 'KeyM', 'Other'], ['emote', 'Emote', 'KeyB', 'Other'], ['stats', 'Show Performance', 'F3', 'Other'],
 ];
 export const pretty = (code) => {
   if (!code) return 'None';
@@ -23,7 +23,7 @@ export class Input {
       if (this.capture) { e.preventDefault(); if (e.code !== 'Escape') this.capture(e.code); else this.capture(null); return; }
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       if (!e.repeat) { this.down.add(e.code); this.pressedSet.add(e.code); }
-      if (this.locked || e.code === 'Tab' || e.code === 'F3' || (e.code === 'Space' && !this.uiOpen)) e.preventDefault();
+      if (this.locked || e.code === 'AltLeft' || e.code === 'Tab' || e.code === 'F3' || (e.code === 'Space' && !this.uiOpen)) e.preventDefault();
     });
     addEventListener('keyup', (e) => { this.down.delete(e.code); block(e); });
     addEventListener('blur', () => this.down.clear());

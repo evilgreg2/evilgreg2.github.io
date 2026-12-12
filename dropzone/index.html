@@ -142,6 +142,15 @@ h3{font-family:var(--ft);font-weight:400;font-size:26px;letter-spacing:3px;margi
 .overlay{position:fixed;inset:0;z-index:35;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-family:var(--ft);background:radial-gradient(ellipse,rgba(10,16,40,.55),rgba(5,8,19,.92))}
 #end.win{background:radial-gradient(ellipse,rgba(80,60,0,.5),rgba(5,8,19,.92))}#endTitle{font-size:130px;line-height:1;letter-spacing:6px;text-shadow:0 0 50px var(--pk)}#end.win #endTitle{color:var(--yl);text-shadow:0 0 60px #ffb000}
 #endSub{font-size:24px;letter-spacing:4px;opacity:.8;margin-bottom:18px}#endStats{display:flex;gap:46px;margin-bottom:24px}#endStats div{text-align:center}#endStats b{display:block;font-size:46px;font-weight:400}#endStats span{font-size:12px;letter-spacing:3px;opacity:.65;text-transform:uppercase}
+#inv{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(6,12,30,.62);pointer-events:auto;font-family:'Lilita One','Arial Black',sans-serif}
+#inv.on{display:flex}.invh{font-size:34px;color:#fff;letter-spacing:3px;font-style:italic}.invh small{display:block;font-size:13px;letter-spacing:1px;color:#9ab;font-style:normal}
+.invgrid{display:grid;grid-template-columns:repeat(3,230px);gap:12px}
+.ic{position:relative;height:150px;background:linear-gradient(160deg,rgba(40,70,130,.9),rgba(14,24,56,.95));border:2px solid rgba(255,255,255,.2);border-bottom:6px solid var(--rc,#4a5a70);border-radius:8px;padding:10px;color:#fff;overflow:hidden;cursor:pointer}
+.ic.sel{outline:3px solid #ffe14a}.ic.empty{opacity:.4;display:flex;align-items:center;justify-content:center}
+.ic b{position:absolute;left:8px;top:6px;font-size:16px;color:#cde}.ic img{position:absolute;right:6px;top:6px;width:86px;height:64px;object-fit:contain;filter:drop-shadow(0 3px 4px #0008)}
+.ic em{display:block;margin-top:34px;font-size:22px;font-style:normal}.ic span{font-size:15px;display:block}.ic small{display:block;font-size:12px;color:#bcd;margin-top:6px;font-family:Arial,sans-serif}
+.ic button{position:absolute;right:8px;bottom:8px;background:#e04646;border:0;border-radius:4px;color:#fff;padding:3px 10px;font:inherit;font-size:13px;cursor:pointer}
+.invm{display:flex;gap:18px;font-size:22px}.invm .w{color:#e0b070}.invm .s{color:#c8ccd4}.invm .m{color:#9cc8ff}.inva{display:flex;gap:14px;color:#cde;font-size:14px}
 </style>
 </head>
 <body>

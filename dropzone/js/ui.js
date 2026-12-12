@@ -103,6 +103,28 @@ export class UI {
 
   // ---------------------------------------------------------------- HUD
   showHud(on) { $('hud').classList.toggle('hidden', !on); }
+  showInv(open) {
+    let el = $('inv'); if (!el) { el = document.createElement('div'); el.id = 'inv'; $('hud').appendChild(el); }
+    el.classList.toggle('on', open); if (open) this.renderInv(); this.invT = 0;
+  }
+  renderInv() {
+    const g = this.g, p = g.player; if (!p) return; const el = $('inv'); if (!el) return;
+    const rar = (it) => it.kind === 'weapon' ? RARITY[it.rarity].css : it.kind === 'consumable' ? hexCss(CONSUMABLES[it.id].glow) : '#999';
+    let h = '<div class="invh">INVENTORY<small>Alt to close</small></div><div class="invgrid">';
+    for (let i = 0; i < 6; i++) {
+      const it = p.inv[i];
+      if (!it) { h += `<div class="ic empty"><b>${i + 1}</b><span>Empty</span></div>`; continue; }
+      let name, line1 = '', line2 = '';
+      if (it.kind === 'weapon') { const w = WEAPONS[it.id], st = g.weaponStatsFor(it); name = w.name; line1 = RARITY[it.rarity].name; line2 = it.id === 'pickaxe' ? 'Harvesting tool' : `DMG ${Math.round(st.dmg)} | Mag ${it.mag}/${st.mag} | Reserve ${p.ammo[w.ammo]}`; }
+      else { name = CONSUMABLES[it.id].name; line1 = 'x' + (it.count || 1); line2 = CONSUMABLES[it.id].desc || ''; }
+      h += `<div class="ic ${p.sel === i ? 'sel' : ''}" style="--rc:${rar(it)}" data-i="${i}"><b>${i + 1}</b><img src="${this.icons[it.id] || ''}"><em>${name}</em><span style="color:${rar(it)}">${line1}</span><small>${line2}</small>${it.id === 'pickaxe' ? '' : `<button data-drop="${i}">Drop</button>`}</div>`;
+    }
+    h += `</div><div class="invm"><span class="w">WOOD ${p.mats.wood}</span><span class="s">STONE ${p.mats.stone}</span><span class="m">METAL ${p.mats.metal}</span></div>`;
+    h += `<div class="inva">${Object.keys(p.ammo).map((k) => `<span>${k.toUpperCase()} ${p.ammo[k]}</span>`).join('')}</div>`;
+    el.innerHTML = h;
+    el.querySelectorAll('[data-drop]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); g.dropSlot(p, +b.dataset.drop); this.renderInv(); }));
+    el.querySelectorAll('.ic[data-i]').forEach((c) => c.addEventListener('click', () => { p.select(+c.dataset.i); g.buildMode = false; this.renderInv(); }));
+  }
   hotbarKeys() { const b = this.g.input.binds; this.slotEls.forEach((e, i) => { e.querySelector('.k').textContent = pretty(b['slot' + (i + 1)]); }); }
   toast(text, ms = 2200) { const t = $('toast'); t.textContent = text; t.classList.add('on'); this.toastT = ms / 1000; }
   msg(big, small = '', ms = 3000) { $('msgBig').textContent = big; $('msgSmall').textContent = small; $('msg').classList.add('on'); this.msgT = ms / 1000; }
@@ -128,6 +150,7 @@ export class UI {
     $('alive').textContent = game.aliveCount(); $('elims').textContent = p.kills;
     const st = game.storm;
     if (st.active) { $('storm').classList.add('on'); $('stormT').textContent = fmtTime(st.timer); $('stormL').textContent = st.mode === 'shrink' ? 'STORM CLOSING' : st.phase === 0 ? 'STORM FORMING' : 'NEXT CIRCLE'; $('storm').classList.toggle('closing', st.mode === 'shrink'); } else $('storm').classList.remove('on');
+    if (game.invOpen && (this.invT = (this.invT || 0) + dt) > 0.25) { this.invT = 0; this.renderInv(); }
     // hotbar
     this.slotEls.forEach((e, i) => {
       const it = p.inv[i]; const sel = p.sel === i && !game.buildMode;

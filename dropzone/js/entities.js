@@ -32,7 +32,7 @@ export class Fighter {
     this.health = 100; this.shield = 0; this.alive = true; this.state = 'lobby'; this.kills = 0;
     this.inv = [{ kind: 'weapon', id: 'pickaxe', rarity: 'common' }, null, null, null, null, null]; this.sel = 0;
     this.ammo = { light: 0, medium: 0, shells: 0, heavy: 0, rockets: 0 };
-    this.mats = { wood: this.isPlayer ? 150 : 0, stone: this.isPlayer ? 60 : 0, metal: this.isPlayer ? 30 : 0 }; this.buildMat = 'wood';
+    this.mats = { wood: this.isPlayer ? 150 : 100, stone: this.isPlayer ? 60 : 40, metal: this.isPlayer ? 30 : 0 }; this.buildMat = 'wood';
     this.cool = 0; this.reloadT = 0; this.reloading = null; this.swingT = 0; this.swingHit = false; this.useT = 0; this.useMax = 0; this.interactT = 0; this.interactMax = 0.8; this.pending = null; this.grabT = 0; this.canMantle = true; this.climbing = false; this.lastShot = -9; this.hurtT = 0;
     this.deadTimer = 0; this.char.deadT = 0; this.vel.set(0, 0, 0); this.char.root.visible = true; this.heldKey = ''; this.dropAt = null; this.recoil = 0;
   }
@@ -133,7 +133,7 @@ export class Fighter {
     if (this.reloadT > 0) { this.reloadT -= dt; if (this.reloadT <= 0 && this.reloading) { const it = this.reloading, st = weaponStats(it); if (this.held() === it) { const need = st.mag - it.mag, take = Math.min(need, this.ammo[st.ammo]); it.mag += take; this.ammo[st.ammo] -= take; } this.reloading = null; } }
     if (this.useT > 0) { this.useT -= dt; if (this.useT <= 0) this.finishUse(); }
     if (this.interactT > 0) { this.interactT -= dt; const pr = 1 - Math.max(0, this.interactT) / this.interactMax; if (this.pending && this.pending.setCrack) this.pending.setCrack(pr); if (this.interactT <= 0) { const c = this.pending; this.pending = null; if (c) { c.setCrack && c.setCrack(0); this.g.openChest(c, this); } } }
-    if (this.swingT > 0) { this.swingT += dt / 0.5; if (!this.swingHit && this.swingT > 0.4) { this.swingHit = true; this.g.pickaxeHit(this); } if (this.swingT >= 1) this.swingT = 0; }
+    if (this.swingT > 0) { this.swingT += dt / 0.55; if (!this.swingHit && this.swingT > 0.42) { this.swingHit = true; this.g.pickaxeHit(this); } if (this.swingT >= 1) this.swingT = 0; }
     this.yaw = I.yaw; this.pitch = I.pitch;
     if (this.state === 'freefall' || this.state === 'glide') this.stepAir(dt, I);
     else this.stepGround(dt, I);
@@ -145,24 +145,38 @@ export class Fighter {
     const agl = this.pos.y - groundAt(this.pos.x, this.pos.z, this.pos.y + 5, 0.3).g;
     if (this.state === 'freefall') {
       const wish = f.clone().multiplyScalar(I.mz).addScaledVector(r, I.mx); if (wish.lengthSq() > 1) wish.normalize();
-      const dive = this.pitch < -0.45; const sp = dive ? 52 : 34;
-      const k = Math.min(1, dt * 2.6);
+      const dive = this.pitch < -0.45; const sp = dive ? 40 : 27;
+      const k = Math.min(1, dt * 3.4);
       this.vel.x += (wish.x * sp - this.vel.x) * k; this.vel.z += (wish.z * sp - this.vel.z) * k;
-      const target = dive ? -52 : -30; this.vel.y += (target - this.vel.y) * Math.min(1, dt * 1.1);
-      if (this.stateT > 0.6 && (I.jump || agl < 80)) { this.state = 'glide'; this.stateT = 0; if (this.isPlayer) this.g.ui.toast('Glider deployed'); }
+      const target = dive ? -38 : -21; this.vel.y += (target - this.vel.y) * Math.min(1, dt * 1.2);
+      if (this.stateT > 0.6 && (I.jump || agl < 105)) { this.state = 'glide'; this.stateT = 0; if (this.isPlayer) this.g.ui.toast('Glider deployed'); }
     } else {
       const dive = Math.max(0, -this.pitch);
-      const sp = 24 + dive * 16;
+      const sp = 17 + dive * 9;
       // free steering: forward/back and strafe both respond directly; hands off = gentle forward drift
       const fw = I.mz > 0.1 ? I.mz : I.mz < -0.1 ? I.mz * 0.45 : 0.3;
       const wish = f.clone().multiplyScalar(fw).addScaledVector(r, I.mx * 0.85); if (wish.lengthSq() > 1) wish.normalize();
-      const k = Math.min(1, dt * 4.2);
+      const k = Math.min(1, dt * 5);
       this.vel.x += (wish.x * sp - this.vel.x) * k; this.vel.z += (wish.z * sp - this.vel.z) * k;
-      this.vel.y += ((-7.5 - dive * 14 + (I.mz < -0.1 ? 3.5 : 0)) - this.vel.y) * Math.min(1, dt * 2.5);
+      this.vel.y += ((-4.6 - dive * 8 + (I.mz < -0.1 ? 2.2 : 0)) - this.vel.y) * Math.min(1, dt * 2.5);
     }
+    this.skyTrail(dt);
     this.onGround = false; moveBody(this, dt, false);
     if (this.onGround) { this.state = 'ground'; this.stateT = 0; this.vel.y = 0; if (this.isPlayer) this.g.fx.shake = Math.max(this.g.fx.shake, 0.12); }
     this.pos.x = clamp(this.pos.x, -900, 900); this.pos.z = clamp(this.pos.z, -900, 900);
+  }
+  skyTrail(dt) {
+    const g = this.g, fx = g.fx, pl = g.player; if (!fx || !pl) return;
+    if (!this.isPlayer && (Math.abs(pl.pos.x - this.pos.x) + Math.abs(pl.pos.z - this.pos.z) > 260)) return;
+    this.trailAcc = (this.trailAcc || 0) + dt; const step = this.isPlayer ? 0.018 : 0.05; if (this.trailAcc < step) return; this.trailAcc = 0;
+    const gl = this.state === 'glide', y = this.pos.y + (gl ? 1.0 : 0.5), sp = Math.hypot(this.vel.x, this.vel.y, this.vel.z);
+    const c = this.skinTrail || [0.55, 0.85, 1.0];
+    const ox = Math.cos(this.yaw) * 0.28, oz = -Math.sin(this.yaw) * 0.28;
+    for (const sgn of gl ? [0] : [-1, 1]) {
+      const x = this.pos.x + ox * sgn, z = this.pos.z + oz * sgn;
+      fx.add.emit(x, y, z, -this.vel.x * 0.04, 0.3, -this.vel.z * 0.04, gl ? 0.7 : 1.1, gl ? 0.18 : 0.3, 0.02, c[0] * 1.6, c[1] * 1.6, c[2] * 1.6, 0.9, 0, 0.8);
+      fx.smoke.emit(x, y, z, rr(-0.3, 0.3), rr(-0.1, 0.4), rr(-0.3, 0.3), gl ? 1.0 : 1.6, 0.35, 1.5 + sp * 0.02, 0.95, 0.97, 1.0, gl ? 0.18 : 0.3, 0, 1.2);
+    }
   }
   stepGround(dt, I) {
     this.crouch = I.crouch && this.onGround;
@@ -171,9 +185,11 @@ export class Fighter {
     if (this.inWater) speed *= 0.6; if (using || this.reloadT > 0) speed *= 0.7; if (this.g.isAiming(this)) speed *= 0.7;
     const f = new V3(Math.sin(this.yaw), 0, Math.cos(this.yaw)), r = new V3(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
     const wish = f.multiplyScalar(I.mz).addScaledVector(r, I.mx); if (wish.lengthSq() > 1) wish.normalize();
-    const acc = this.onGround ? 14 : 4;
+    const acc = this.onGround ? 14 : 7;
     this.vel.x += (wish.x * speed - this.vel.x) * Math.min(1, dt * acc); this.vel.z += (wish.z * speed - this.vel.z) * Math.min(1, dt * acc);
-    if (I.jump && this.onGround && !this.crouch && !(this.interactT > 0)) { this.vel.y = 8.4; this.onGround = false; }
+    // jump with coyote time + input buffer so ledges and doorways are forgiving
+    this.coyote = this.onGround ? 0.12 : (this.coyote || 0) - dt; this.jumpBuf = I.jump ? 0.14 : (this.jumpBuf || 0) - dt;
+    if (this.jumpBuf > 0 && this.coyote > 0 && !this.crouch && !(this.interactT > 0) && this.vel.y <= 1.5) { this.vel.y = 9.2; this.onGround = false; this.coyote = 0; this.jumpBuf = 0; this.climbing = false; }
     moveBody(this, dt, true);
     this.sprinting = speed > 8;
   }
@@ -189,6 +205,7 @@ export class Fighter {
     if (this.state === 'dead') target = this.bodyYaw;
     this.bodyYaw += angDiff(this.bodyYaw, target) * Math.min(1, dt * 12);
     c.root.rotation.y = this.bodyYaw;
+    c.weaponMount.visible = this.state === 'ground' || this.state === 'dead';
     // item model
     const it = this.alive ? this.held() : null; const key = it ? it.kind + it.id + (it.rarity || '') : '';
     if (key !== this.heldKey) {
@@ -294,6 +311,21 @@ export class BotBrain {
     this.buildCd -= dt; this.chkT -= dt;
     if (this.f.interactT > 0) { const I0 = this.f.intent; I0.mx = 0; I0.mz = 0; I0.jump = false; I0.fire = false; return; }
     if (this.chkT <= 0) { this.chkT = 0.4; const moved = f.pos.distanceTo(this.lastP); this.lastP.copy(f.pos); if (moved < 0.35 && f.intent.mz !== 0 && !f.useT && !this.farming) this.stuckT += 0.4; else this.stuckT = Math.max(0, this.stuckT - 0.4); if (this.stuckT > 0.35 && this.sideT <= 0) { this.sideT = 0.9; this.sideDir = Math.random() < 0.5 ? -1 : 1; } if (this.stuckT > 1.2 && this.breakT <= 0 && this.rayBlocked(f.yaw, 2.6)) this.breakT = 2.2; if (this.stuckT > 3.2) { if (this.loot) this.bad.add(this.loot.chest || this.loot.li); this.goal = null; this.loot = null; this.res = null; this.stuckT = 0; this.breakT = 0; } }
+    // watchdog: orbiting a goal / loot it cannot reach -> blacklist it and pick somewhere new
+    this.histT = (this.histT || 0) - dt; if (this.histT <= 0) {
+      this.histT = 1; const h = this.hist || (this.hist = []); h.push(f.pos.x, f.pos.z); if (h.length > 16) h.splice(0, 2);
+      const busy = this.farming || f.useT > 0 || f.interactT > 0 || (this.target && this.seen);
+      if (h.length >= 16 && !busy && Math.hypot(h[14] - h[0], h[15] - h[1]) < 7) {
+        let far = 0; for (let i = 0; i < 16; i += 2) far = Math.max(far, Math.hypot(h[i] - h[14], h[i + 1] - h[15]));
+        if (far < 12) {
+          if (this.loot) { if (this.loot.li) this.bad.add(this.loot.li); if (this.loot.chest) this.bad.add(this.loot.chest); this.loot = null; }
+          this.res = null; this.resBlocked = true; setTimeout(() => (this.resBlocked = false), 8000);
+          const a = Math.random() * 6.28, d = rr(60, 160); this.goal = { x: clamp(f.pos.x + Math.cos(a) * d, -700, 700), z: clamp(f.pos.z + Math.sin(a) * d, -700, 700) }; this.goalT = rr(8, 14);
+          this.sideT = 1.5; this.sideDir = Math.random() < 0.5 ? -1 : 1; h.length = 0; this.tThink = 1.0;
+        }
+      }
+    }
+    if (this.loot) { this.lootAge = (this.lootAge || 0) + dt; if (this.lootAge > 14) { if (this.loot.li) this.bad.add(this.loot.li); if (this.loot.chest) this.bad.add(this.loot.chest); this.loot = null; this.lootAge = 0; } } else this.lootAge = 0;
     this.badT -= dt; if (this.badT <= 0) { this.badT = 70; this.bad.clear(); }
     const storm = g.storm, outside = storm.active && storm.dist(f.pos.x, f.pos.z) > 0;
     const hasGun = f.hasGun() && this.hasAmmo(), eye = f.eye();

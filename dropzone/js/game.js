@@ -23,7 +23,7 @@ import { clamp, lerp, rr, pick, angDiff, damp, fmtTime, mulberry32 } from './uti
 const V3 = THREE.Vector3, DEG = Math.PI / 180;
 const NAMES = ['Blaze', 'Nova', 'Kiwi', 'Pixel', 'Rogue', 'Echo', 'Mochi', 'Vex', 'Juno', 'Axel', 'Zed', 'Luna', 'Rex', 'Pepper', 'Onyx', 'Sparks', 'Frosty', 'Ghost', 'Tango', 'Cobalt', 'Bandit', 'Misty', 'Orbit', 'Pogo', 'Quill', 'Rumble', 'Sketch', 'Taco', 'Umbra', 'Viper', 'Waffle', 'Yeti', 'Zephyr', 'Atlas', 'Bolt', 'Cinder', 'Dash', 'Ember', 'Flux', 'Gizmo', 'Hawk', 'Iris', 'Jinx', 'Karma', 'Lynx', 'Maverick', 'Nitro', 'Opal', 'Pluto', 'Raven', 'Storm', 'Titan', 'Vortex', 'Wisp', 'Cosmo', 'Drift', 'Fable', 'Glitch', 'Havoc', 'Mango'];
 const _sv = new THREE.Vector3(), _sv2 = new THREE.Vector3();
-const QUALITY = { low: { pr: 1, shadow: 0, bloom: false, cull: 110, ao: false, rays: false }, medium: { pr: 1.25, shadow: 2048, bloom: true, cull: 170, ao: true, rays: true }, high: { pr: 1.75, shadow: 4096, bloom: true, cull: 230, ao: true, rays: true } };
+const QUALITY = { low: { pr: 1, shadow: 0, bloom: false, cull: 110, ao: false, rays: false }, medium: { pr: 1.1, shadow: 2048, bloom: true, cull: 170, ao: false, rays: true }, high: { pr: 1.75, shadow: 4096, bloom: true, cull: 230, ao: true, rays: true } };
 const STORM = [{ wait: 45, shrink: 40, r: 380, dmg: 1 }, { wait: 40, shrink: 35, r: 230, dmg: 2 }, { wait: 35, shrink: 30, r: 130, dmg: 4 }, { wait: 30, shrink: 25, r: 60, dmg: 7 }, { wait: 20, shrink: 20, r: 15, dmg: 10 }, { wait: 10, shrink: 15, r: 0, dmg: 12 }];
 
 export class Game {
@@ -154,7 +154,7 @@ export class Game {
   onLockChange(l) {
     const inMatch = this.state === 'bus' || this.state === 'playing' || this.state === 'spectate';
     $('clickCapture').classList.toggle('hidden', l || !inMatch || this.endShown);
-    if (inMatch && !l && !this.endShown) { this.paused = true; $('pause').classList.remove('hidden'); $('clickCapture').classList.add('hidden'); }
+    if (inMatch && !l && !this.endShown && !this.invOpen) { this.paused = true; $('pause').classList.remove('hidden'); $('clickCapture').classList.add('hidden'); }
     if (l) { this.paused = false; $('pause').classList.add('hidden'); }
   }
 
@@ -169,9 +169,9 @@ export class Game {
     this.queueTimer = setInterval(() => {
       t += 0.12;
       if (phase === 'fill') {
-        count = Math.min(total, count + Math.ceil(Math.random() * 4)); while (names.length < count) names.push(pool[names.length % pool.length] + (names.length > pool.length ? names.length : ''));
+        count = total; while (names.length < count) names.push(pool[names.length % pool.length] + (names.length > pool.length ? names.length : ''));
         this.ui.setMM(count, total, names, count < total ? 'Searching for players...' : 'Lobby full', 0);
-        if (count >= total) { phase = 'cd'; cd = 5; t = 0; }
+        if (count >= total) { phase = 'cd'; cd = 0.3; t = 0; }
       } else {
         const left = Math.ceil(cd - t); this.ui.setMM(count, total, names, 'Match starting', Math.max(0, left));
         if (t >= cd) { clearInterval(this.queueTimer); this.queueTimer = null; this.beginMatch(); }
@@ -308,6 +308,8 @@ export class Game {
   dynRes() {
     if (!this.settings.dyn || !(this.state === 'playing' || this.state === 'bus')) return;
     this.dynT++; if (this.dynT < 2) return; this.dynT = 0;
+    // quality governor: when resolution scaling is exhausted and the frame rate is still poor, shed effects one at a time
+    if (this.fps < 34 && this.pr <= 0.62) { this.govT = (this.govT || 0) + 0.5; if (this.govT > 3) { this.govT = 0; this.govStep = (this.govStep || 0) + 1; const st = this.govStep; if (st === 1) this.ao.enabled = false; else if (st === 2) this.rays.enabled = false; else if (st === 3) this.bloom.enabled = false; else if (st === 4) { this.renderer.shadowMap.enabled = false; this.sun.castShadow = false; this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); } if (st <= 4) this.setPR(Math.min(this.maxPR, 0.8)); } } else this.govT = 0;
     if (this.fps < 42 && this.pr > 0.55) this.setPR(Math.max(0.55, this.pr * 0.88)); else if (this.fps > 58 && this.pr < this.maxPR) this.setPR(Math.min(this.maxPR, this.pr * 1.08));
   }
 
@@ -376,6 +378,7 @@ export class Game {
     In.mx = ((I.isDown('right') ? 1 : 0) - (I.isDown('left') ? 1 : 0)); In.mz = ((I.isDown('forward') ? 1 : 0) - (I.isDown('back') ? 1 : 0));
     In.jump = I.pressed('jump') || (p.state === 'ground' && I.isDown('jump')); In.sprint = I.isDown('sprint'); In.crouch = I.isDown('crouch');
     if (I.pressed('map')) this.toggleMap();
+    if (I.pressed('inventory')) this.toggleInv();
     if (p.state === 'ground') {
       for (let i = 1; i <= 6; i++) if (I.pressed('slot' + i)) { p.select(i - 1); this.buildMode = false; if (i > 1) this.lastSlot = i - 1; }
       if (I.wheel) { let s = p.sel; for (let n = 0; n < 6; n++) { s = (s + I.wheel + 6) % 6; if (p.inv[s]) break; } p.select(s); this.buildMode = false; }
@@ -386,6 +389,14 @@ export class Game {
       if (I.pressed('emote') && Math.hypot(p.vel.x, p.vel.z) < 0.5) p.emoteT = 3.2;
       if (Math.hypot(p.vel.x, p.vel.z) > 1) p.emoteT = 0;
     }
+  }
+  toggleInv(force) {
+    const open = force ?? !this.invOpen; if (open === !!this.invOpen) return; this.invOpen = open;
+    this.ui.showInv(open); if (open) { this.input.unlock(); } else { this.input.lock(); }
+  }
+  dropSlot(p, i) {
+    const it = p.inv[i]; if (!it || it.id === 'pickaxe') return; p.inv[i] = null; if (p.sel === i) p.select(0);
+    const a = p.yaw, x = p.pos.x + Math.sin(a) * 1.2, z = p.pos.z + Math.cos(a) * 1.2; this.spawnItem({ ...it }, x, groundAt(x, z, p.pos.y + 1, 0.3).g + 0.4, z);
   }
   toggleMap() { this.ui.mapOpen = !this.ui.mapOpen; $('mapWrap').classList.toggle('hidden', !this.ui.mapOpen); }
   playerActions(dt) {
@@ -535,21 +546,21 @@ export class Game {
     if (h.kind === 'fighter') { h.f.damage(20, f, h.head, 'Pickaxe'); this.fx.impact(at, h.n, 'player'); return; }
     this.fx.impact(at, h.n || new V3(0, 1, 0), h.kind);
     if (h.kind === 'tree') {
-      const t = h.obj; t.hp--; const rock = t.kind === 'rock', big = rock && t.r > 2.2, mat = rock ? (big ? 'metal' : 'stone') : 'wood', n = rock ? 12 : 14;
+      const t = h.obj; t.hp--; const rock = t.kind === 'rock', big = rock && t.r > 2.2, mat = rock ? (big ? 'metal' : 'stone') : 'wood', n = (rock ? 12 : 14) * 5;
       f.mats[mat] = Math.min(999, f.mats[mat] + n); this.fx.debris(at, rock ? [0.5, 0.5, 0.5] : [0.55, 0.38, 0.2], 7, 3);
       if (isP) { this.ui.toast(`+${n} ${BMAT[mat].name}`, 700); this.fx.shake = Math.max(this.fx.shake, 0.06); }
       if (t.hp <= 0) { this.world.killTree(t); this.fx.debris({ x: t.x, y: t.y0 + 2, z: t.z }, rock ? [0.5, 0.5, 0.5] : [0.3, 0.55, 0.25], 22, 6); this.fx.smoke.emit(t.x, t.y0 + 1, t.z, 0, 1, 0, 1, 1, 3, 0.5, 0.45, 0.35, 0.4, 0, 1); }
     } else if (h.kind === 'box' && h.obj && h.obj.owner && h.obj.owner.isStatic) {
       this.damageStatic(h.obj.owner, 55, f, true);
     } else if (h.kind === 'box' && h.obj && h.obj.owner && h.obj.owner.mesh) {
-      const pc = h.obj.owner; if (this.build.damage(pc, 70, f)) { f.mats[pc.mat] = Math.min(999, f.mats[pc.mat] + 8); } else if (isP) { f.mats[pc.mat] = Math.min(999, f.mats[pc.mat] + 10); this.ui.toast(`+10 ${BMAT[pc.mat].name}`, 700); }
+      const pc = h.obj.owner; if (this.build.damage(pc, 70, f)) { f.mats[pc.mat] = Math.min(999, f.mats[pc.mat] + 40); } else if (isP) { f.mats[pc.mat] = Math.min(999, f.mats[pc.mat] + 50); this.ui.toast(`+50 ${BMAT[pc.mat].name}`, 700); }
     }
   }
   damageStatic(o, amt, f, harvest = false) {
     if (!o || o.dead) return; o.hp -= amt; const col = { wood: [0.6, 0.42, 0.25], stone: [0.6, 0.6, 0.62], metal: [0.55, 0.62, 0.7] }[o.mat];
     this.fx.debris({ x: o.x, y: o.y, z: o.z }, col, harvest ? 5 : 3, 2);
-    if (harvest && f) { const n = 6; f.mats[o.mat] = Math.min(999, f.mats[o.mat] + n); if (f.isPlayer) { this.ui.toast(`+${n} ${BMAT[o.mat].name}`, 600); this.fx.shake = Math.max(this.fx.shake, 0.05); } }
-    if (o.hp <= 0) { o.dead = true; removeBox(o.box); hideRec(o.rec); this.fx.debris({ x: o.x, y: o.y, z: o.z }, col, 20, 5); this.fx.smoke.emit(o.x, o.y, o.z, 0, 1, 0, 1, 1, 3.5, 0.6, 0.6, 0.6, 0.4, 0, 1); if (harvest && f) { f.mats[o.mat] = Math.min(999, f.mats[o.mat] + 14); if (f.isPlayer) this.ui.toast(`+20 ${BMAT[o.mat].name}`, 700); } }
+    if (harvest && f) { const n = 30; f.mats[o.mat] = Math.min(999, f.mats[o.mat] + n); if (f.isPlayer) { this.ui.toast(`+${n} ${BMAT[o.mat].name}`, 600); this.fx.shake = Math.max(this.fx.shake, 0.05); } }
+    if (o.hp <= 0) { o.dead = true; removeBox(o.box); hideRec(o.rec); this.fx.debris({ x: o.x, y: o.y, z: o.z }, col, 20, 5); this.fx.smoke.emit(o.x, o.y, o.z, 0, 1, 0, 1, 1, 3.5, 0.6, 0.6, 0.6, 0.4, 0, 1); if (harvest && f) { f.mats[o.mat] = Math.min(999, f.mats[o.mat] + 70); if (f.isPlayer) this.ui.toast(`+70 ${BMAT[o.mat].name}`, 700); } }
   }
   onDamage(victim, attacker, amount, head) {
     const p = this.player;

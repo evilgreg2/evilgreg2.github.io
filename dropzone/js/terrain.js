@@ -40,6 +40,14 @@ for (const p of POIS) {
   p.rimY = Math.max(3.5, h0);
 }
 
+// flat building pads registered by structures: the ground blends to a fixed height around each footprint
+const FLAT_C = 16, flatGrid = new Map();
+export function addFlat(x, z, r, y, fall = 8) {
+  const zn = { x, z, r, y, fall }, reach = r + fall;
+  for (let i = Math.floor((x - reach) / FLAT_C); i <= Math.floor((x + reach) / FLAT_C); i++) for (let j = Math.floor((z - reach) / FLAT_C); j <= Math.floor((z + reach) / FLAT_C); j++) {
+    const k = (i + 512) * 1024 + (j + 512); let a = flatGrid.get(k); if (!a) flatGrid.set(k, (a = [])); a.push(zn);
+  }
+}
 export function heightAt(x, z) {
   let h = noFlat(x, z);
   for (const p of POIS) {
@@ -49,6 +57,10 @@ export function heightAt(x, z) {
       h = lerp(h, Math.round(h / 4) * 4, ring * 0.85);
     }
     if (d < p.flatR + p.fall) h = lerp(h, p.y, 1 - smoothstep(p.flatR, p.flatR + p.fall, d));
+  }
+  if (flatGrid.size) {
+    const za = flatGrid.get((Math.floor(x / FLAT_C) + 512) * 1024 + Math.floor(z / FLAT_C) + 512);
+    if (za) for (const q of za) { const d = Math.hypot(x - q.x, z - q.z); if (d < q.r + q.fall) h = lerp(h, q.y, 1 - smoothstep(q.r, q.r + q.fall, d)); }
   }
   return h;
 }
@@ -72,11 +84,11 @@ export const ROADS = [
 ];
 export function roadDist(x, z) {
   let best = 1e9;
-  for (const [a, b] of ROADS) {
+  for (const [a, b, k = 1] of ROADS) {
     const dx = b.x - a.x, dz = b.z - a.z;
     const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0, 1);
     const d = Math.hypot(x - (a.x + dx * t), z - (a.z + dz * t));
-    if (d < best) best = d;
+    if (d * k < best) best = d * k;
   }
   return best;
 }

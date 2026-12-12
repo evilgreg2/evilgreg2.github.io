@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeTextures } from './textures.js';
 import { heightAt, POIS, roadDist, MAP_R, WATER_Y, slopeAt } from './terrain.js';
 import { trees as treeHash, addBox, boxes } from './physics.js';
-import { buildPOIs, buildSettlements } from './structures.js';
+import { buildPOIs, buildSettlements, planSettlements } from './structures.js';
 import { srand, fbm, smoothstep, clamp, lerp, rr } from './util.js';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -25,8 +25,8 @@ export class World {
     this.makeSky(); progress('Raising the island', 0.18); await tick();
     this.makeTerrain(T); progress('Filling the ocean', 0.34); await tick();
     this.makeWater(T); this.makeClouds(T); progress('Planting forests', 0.44); await tick();
-    this.makeVegetation(); progress('Building towns and landmarks', 0.6); await tick();
-    buildPOIs(this); buildSettlements(this); this.cullVegetation(); progress('Finishing touches', 0.92); await tick();
+    planSettlements(this); this.makeVegetation(); progress('Building towns and landmarks', 0.6); await tick();
+    buildPOIs(this); buildSettlements(this); this.rebuildTerrain(T); this.cullVegetation(); this.makeGroundDetail(); progress('Finishing touches', 0.92); await tick();
     this.makeLampLights();
     progress('Ready', 1);
   }
@@ -150,6 +150,64 @@ export class World {
     const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; this.group.add(mesh); this.terrain = mesh; this.terrainHeights = { hs, N, S };
   }
 
+  // houses flatten the ground under them (addFlat), so rebuild the mesh and re-seat the vegetation on the new surface
+  rebuildTerrain(T) {
+    if (this.terrain) { this.group.remove(this.terrain); this.terrain.geometry.dispose(); this.terrain.material.dispose(); }
+    this.makeTerrain(T);
+    const IM = this.IM; let n = 0;
+    for (const o of this.treeObjs) {
+      const h = heightAt(o.x, o.z), old = o.gy + 0.15, dy = h - old; if (Math.abs(dy) < 0.03) continue;
+      o.mat.elements[13] += dy; o.gy += dy; o.y0 += dy; o.y1 += dy; IM[o.type].setMatrixAt(o.i, o.mat); n++;
+    }
+    for (const im of Object.values(IM)) im.instanceMatrix.needsUpdate = true;
+  }
+  // grass tufts, wildflowers and pebbles scattered over the meadows (kept off roads, pads and building footprints)
+  makeGroundDetail() {
+    const mk = (geo, mat, n) => { const im = new THREE.InstancedMesh(geo, mat, n); im.count = 0; im.frustumCulled = false; im.receiveShadow = false; this.group.add(im); return im; };
+    const blade = (ang, lean, hgt, wid, c0, c1) => {
+      const g = new THREE.BufferGeometry(), ca = Math.cos(ang), sa = Math.sin(ang), px = -sa * wid, pz = ca * wid;
+      const p = [-px, 0, -pz, px, 0, pz, ca * lean, hgt, sa * lean], c = [...c0, ...c0, ...c1];
+      g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals();
+      for (let i = 0; i < 3; i++) { g.attributes.normal.setXYZ(i, 0, 1, 0); }
+      return g;
+    };
+    const parts = []; for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + (i % 2) * 0.4, h = 0.5 + (i % 3) * 0.22; parts.push(blade(a, 0.2 + (i % 2) * 0.12, h, 0.09, [0.2, 0.42, 0.1], [0.62, 0.86, 0.3])); }
+    const merge = (list) => { let n = 0; for (const g of list) n += g.attributes.position.count; const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3); let o = 0; for (const g of list) { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); C.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; } const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.BufferAttribute(P, 3)); m.setAttribute('normal', new THREE.BufferAttribute(N, 3)); m.setAttribute('color', new THREE.BufferAttribute(C, 3)); return m; };
+    const tuftGeo = merge(parts);
+    const tuftMat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.95, envMapIntensity: 0.3 });
+    // flower: stem + bloom
+    const fl = []; { const st = new THREE.CylinderGeometry(0.015, 0.015, 0.4, 4).toNonIndexed(); st.translate(0, 0.2, 0); const sc = new Float32Array(st.attributes.position.count * 3); for (let i = 0; i < sc.length; i += 3) { sc[i] = 0.2; sc[i + 1] = 0.5; sc[i + 2] = 0.15; } st.setAttribute('color', new THREE.BufferAttribute(sc, 3)); fl.push(st);
+      const hd = new THREE.OctahedronGeometry(0.1, 0).toNonIndexed(); hd.translate(0, 0.44, 0); hd.scale(1, 0.6, 1); const hc = new Float32Array(hd.attributes.position.count * 3).fill(1); hd.setAttribute('color', new THREE.BufferAttribute(hc, 3)); fl.push(hd); }
+    const flowerGeo = merge(fl.map((g) => { if (!g.attributes.normal) g.computeVertexNormals(); return g; }));
+    const peb = new THREE.DodecahedronGeometry(0.22, 0).toNonIndexed(); peb.scale(1, 0.55, 1); peb.setAttribute('color', new THREE.BufferAttribute(new Float32Array(peb.attributes.position.count * 3).fill(0.75), 3));
+    const NT = 11000, NF = 2600, NP = 1400;
+    const tufts = mk(tuftGeo, tuftMat, NT), flowers = mk(flowerGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), NF), pebs = mk(peb, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, color: 0x9a9690 }), NP);
+    const d = new THREE.Object3D(), col = new THREE.Color();
+    const fcols = [0xffe14a, 0xff6a8a, 0xffffff, 0xb07bff, 0xff9a3c, 0x5ac8ff];
+    const ok = (x, z, h) => {
+      if (h < 1.6 || h > 30) return false; if (roadDist(x, z) < 2.6) return false;
+      for (const p of POIS) if (Math.hypot(x - p.x, z - p.z) < p.flatR + 6) return false;
+      for (const q of this.occ || []) if (Math.hypot(x - q.x, z - q.z) < q.r) return false;
+      return slopeAt(x, z) < 0.7;
+    };
+    let tries = 0;
+    while ((tufts.count < NT || flowers.count < NF || pebs.count < NP) && tries++ < 90000) {
+      const a = srand() * 6.283, rr2 = Math.sqrt(srand()) * (MAP_R + 10), x = Math.cos(a) * rr2, z = Math.sin(a) * rr2, h = heightAt(x, z);
+      if (!ok(x, z, h)) continue;
+      const cl = fbm(x * 0.03 + 5, z * 0.03 - 9, 2), roll = srand();
+      if (roll < 0.62 + cl * 0.2 && tufts.count < NT) {
+        for (let k = 0; k < 3 && tufts.count < NT; k++) { const xx = x + (srand() - 0.5) * 2.4, zz = z + (srand() - 0.5) * 2.4, hh = heightAt(xx, zz); if (hh < 1.6) continue; d.position.set(xx, hh - 0.03, zz); d.rotation.set(0, srand() * 6.28, 0); d.scale.setScalar(0.8 + srand() * 0.9); d.updateMatrix(); tufts.setMatrixAt(tufts.count, d.matrix); col.setRGB(0.8 + srand() * 0.35, 0.85 + srand() * 0.3, 0.7 + srand() * 0.3); tufts.setColorAt(tufts.count++, col); }
+      } else if (roll < 0.9 && flowers.count < NF && cl > 0.45) {
+        const c = fcols[Math.floor(srand() * fcols.length)];
+        for (let k = 0; k < 4 && flowers.count < NF; k++) { const xx = x + (srand() - 0.5) * 2, zz = z + (srand() - 0.5) * 2, hh = heightAt(xx, zz); d.position.set(xx, hh - 0.02, zz); d.rotation.set(0, srand() * 6.28, 0); d.scale.setScalar(0.9 + srand() * 0.7); d.updateMatrix(); flowers.setMatrixAt(flowers.count, d.matrix); col.setHex(c); flowers.setColorAt(flowers.count++, col); }
+      } else if (pebs.count < NP) {
+        d.position.set(x, h + 0.02, z); d.rotation.set(srand(), srand() * 6.28, srand() * 0.4); d.scale.setScalar(0.6 + srand() * 1.3); d.updateMatrix(); pebs.setMatrixAt(pebs.count, d.matrix); col.setScalar(0.85 + srand() * 0.3); pebs.setColorAt(pebs.count++, col);
+      }
+    }
+    // dirt-path edge pebbles
+    for (const im of [tufts, flowers, pebs]) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+    this.detail = [tufts, flowers, pebs];
+  }
   makeWater(T) {
     const n = T.waterN; n.repeat.set(260, 260);
     const mat = new THREE.MeshStandardMaterial({ color: 0x27c4dc, roughness: 0.08, metalness: 0.0, transparent: true, opacity: 0.86, normalMap: n, normalScale: new THREE.Vector2(0.7, 0.7), envMapIntensity: 1.6 });
